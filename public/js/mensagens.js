@@ -1,5 +1,8 @@
-
-import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import {
+    initializeApp,
+    getApps,
+    getApp
+} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 
 import {
     getAuth,
@@ -19,22 +22,28 @@ import {
     onSnapshot,
     orderBy,
     serverTimestamp,
-    runTransaction
+    runTransaction,
+    writeBatch
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
-
 const firebaseConfig = {
-  apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjt0g",
-  authDomain: "meetq-9b370.firebaseapp.com",
-  projectId: "meetq-9b370",
-  storageBucket: "meetq-9b370.firebasestorage.app",
-  messagingSenderId: "889397323612",
-  appId: "1:889397323612:web:fb375053f9cb15e7168399"
+    apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjt0g",
+    authDomain: "meetq-9b370.firebaseapp.com",
+    projectId: "meetq-9b370",
+    storageBucket: "meetq-9b370.firebasestorage.app",
+    messagingSenderId: "889397323612",
+    appId: "1:889397323612:web:fb375053f9cb15e7168399"
 };
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const app = getApps().length
+    ? getApp()
+    : initializeApp(firebaseConfig);
+
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+const TEMPO_EDICAO = 15 * 60 * 1000;
+const MENSAGEM_EXCLUIDA = "Esta mensagem foi excluída.";
 
 // ELEMENTOS
 const userSearch = document.getElementById("userSearch");
@@ -54,6 +63,9 @@ const messageInput = document.getElementById("messageInput");
 const sendMessageBtn = document.getElementById("sendMessageBtn");
 const messageStatus = document.getElementById("messageStatus");
 
+const blockedNotice = document.getElementById("blockedNotice");
+const backToConversations = document.getElementById("backToConversations");
+
 let currentUser = null;
 let currentUserName = "Jogador";
 let currentUserPhoto = "";
@@ -66,9 +78,21 @@ let activePlayer = null;
 let unsubscribeConversations = null;
 let unsubscribeMessages = null;
 
+let conversaIndisponivel = false;
+
+// AVATAR NEUTRO
+const avatarNeutro = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <rect width="100" height="100" rx="50" fill="#292d36"/>
+    <circle cx="50" cy="36" r="18" fill="#ffffff"/>
+    <path d="M16 91c2-22 16-34 34-34s32 12 34 34" fill="#ffffff"/>
+</svg>
+`)}`;
+
 // IMAGEM SEGURA
 function imagemSegura(url) {
     if (typeof url !== "string") return "";
+
     try {
         const parsed = new URL(url);
         return parsed.protocol === "https:" ? parsed.href : "";
@@ -85,20 +109,70 @@ function fotoDoJogador(data) {
     return imagemSegura(data.photoURL || "");
 }
 
-// CRIAR IMAGEM DE PERFIL
 function criarAvatar(url, nome) {
     const img = document.createElement("img");
-    img.alt = `Foto de ${nome}`;
 
+    img.alt = `Foto de ${nome}`;
     img.src = fotoDoJogador({ photoURL: url }) ||
         "assets/avatar-padrao.png";
 
     img.onerror = () => {
-        img.removeAttribute("src");
-        img.alt = "Avatar não disponível";
+        img.src = avatarNeutro;
+        img.alt = "Avatar neutro";
     };
 
     return img;
+}
+
+function mostrarConversaIndisponivel() {
+    conversaIndisponivel = true;
+
+    blockedNotice.hidden = false;
+    messageForm.classList.add("blocked");
+
+    messageInput.disabled = true;
+    sendMessageBtn.disabled = true;
+
+    chatAvatar.src = avatarNeutro;
+    chatAvatar.alt = "Avatar neutro";
+
+    messagesList.replaceChildren();
+
+    const aviso = document.createElement("p");
+    aviso.className = "empty-state";
+    aviso.textContent =
+        "As mensagens desta conversa não estão disponíveis.";
+
+    messagesList.appendChild(aviso);
+
+    messageStatus.textContent = "";
+}
+
+function liberarConversa() {
+    conversaIndisponivel = false;
+
+    blockedNotice.hidden = true;
+    messageForm.classList.remove("blocked");
+
+    messageInput.disabled = false;
+    sendMessageBtn.disabled = false;
+
+    if (activePlayer) {
+        chatAvatar.src = activePlayer.photoURL ||
+            "assets/avatar-padrao.png";
+
+        chatAvatar.alt = `Foto de ${activePlayer.name}`;
+
+        chatAvatar.onerror = () => {
+            chatAvatar.src = avatarNeutro;
+            chatAvatar.alt = "Avatar neutro";
+        };
+    }
+}
+
+function erroDePermissao(error) {
+    return error?.code === "permission-denied" ||
+        error?.code === "unauthenticated";
 }
 
 // CARREGAR DADOS DO USUÁRIO
@@ -182,7 +256,7 @@ function pesquisarJogadores() {
     });
 }
 
-// ID ÚNICO PARA A CONVERSA ENTRE DOIS JOGADORES
+// ID ÚNICO DA CONVERSA
 function criarIdConversa(uid1, uid2) {
     return [uid1, uid2].sort().join("__");
 }
@@ -190,7 +264,6 @@ function criarIdConversa(uid1, uid2) {
 // INICIAR OU ABRIR CONVERSA
 async function iniciarConversa(player) {
     if (!currentUser || !player?.uid) return;
-
     if (player.uid === currentUser.uid) return;
 
     const conversationId = criarIdConversa(
@@ -217,7 +290,8 @@ async function iniciarConversa(player) {
 
     try {
         await runTransaction(db, async transaction => {
-            const conversationSnap = await transaction.get(conversationRef);
+            const conversationSnap =
+                await transaction.get(conversationRef);
 
             if (!conversationSnap.exists()) {
                 transaction.set(conversationRef, {
@@ -226,6 +300,7 @@ async function iniciarConversa(player) {
                     memberPhotos,
                     lastMessage: "",
                     lastSenderId: "",
+                    lastMessageId: "",
                     lastMessageAt: serverTimestamp(),
                     createdAt: serverTimestamp()
                 });
@@ -244,12 +319,20 @@ async function iniciarConversa(player) {
 
     } catch (error) {
         console.error("Erro ao iniciar conversa:", error);
-        alert("Não foi possível iniciar a conversa. Verifique as permissões do Firestore.");
+
+        messageStatus.textContent = erroDePermissao(error)
+            ? "Esta conversa não está disponível."
+            : "Não foi possível iniciar a conversa. Tente novamente.";
     }
 }
 
 // ABRIR CONVERSA
 function abrirConversa(conversation, player = null) {
+    if (unsubscribeMessages) {
+        unsubscribeMessages();
+        unsubscribeMessages = null;
+    }
+
     activeConversationId = conversation.id;
 
     const otherUid = conversation.members.find(
@@ -273,9 +356,11 @@ function abrirConversa(conversation, player = null) {
 
     chatName.textContent = nome;
     chatAvatar.src = foto || "assets/avatar-padrao.png";
+    chatAvatar.alt = `Foto de ${nome}`;
 
     chatAvatar.onerror = () => {
-        chatAvatar.removeAttribute("src");
+        chatAvatar.src = avatarNeutro;
+        chatAvatar.alt = "Avatar neutro";
     };
 
     chatEmpty.hidden = true;
@@ -285,8 +370,279 @@ function abrirConversa(conversation, player = null) {
 
     messageStatus.textContent = "";
 
+    liberarConversa();
     carregarMensagens(conversation.id);
     renderizarConversas();
+}
+
+// FORMATO DE HORÁRIO
+function formatarHorario(timestamp) {
+    if (!timestamp?.toDate) return "";
+
+    return timestamp.toDate().toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+}
+
+// VERIFICAR SE AINDA PODE EDITAR
+function podeEditarMensagem(message) {
+    if (message.senderId !== currentUser.uid) return false;
+    if (message.deleted) return false;
+    if (!message.createdAt?.toDate) return false;
+
+    const enviadoEm = message.createdAt.toDate().getTime();
+
+    return Date.now() - enviadoEm <= TEMPO_EDICAO;
+}
+
+// ATUALIZAR PRÉVIA DA CONVERSA
+async function atualizarUltimaMensagem(messageId, novoTexto) {
+    const conversationRef = doc(
+        db,
+        "conversations",
+        activeConversationId
+    );
+
+    const conversationSnap = await getDoc(conversationRef);
+
+    if (!conversationSnap.exists()) return;
+
+    const conversation = conversationSnap.data();
+
+    if (conversation.lastMessageId !== messageId) return;
+
+    await updateDoc(conversationRef, {
+        lastMessage: novoTexto,
+        lastMessageAt: serverTimestamp()
+    });
+}
+
+// CRIAR BOTÃO DE AÇÃO
+function criarBotaoAcao(texto, classe, callback) {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.textContent = texto;
+    button.className = classe;
+
+    button.addEventListener("click", callback);
+
+    return button;
+}
+
+// EDITAR MENSAGEM
+async function editarMensagem(messageId, message) {
+    if (!podeEditarMensagem(message)) {
+        messageStatus.textContent =
+            "O prazo de 15 minutos para editar esta mensagem terminou.";
+        return;
+    }
+
+    const novoTexto = prompt(
+        "Edite sua mensagem:",
+        message.text || ""
+    );
+
+    if (novoTexto === null) return;
+
+    const texto = novoTexto.trim();
+
+    if (!texto) {
+        messageStatus.textContent =
+            "A mensagem não pode ficar vazia.";
+        return;
+    }
+
+    if (texto.length > 2000) {
+        messageStatus.textContent =
+            "A mensagem ultrapassou o limite de 2000 caracteres.";
+        return;
+    }
+
+    if (texto === message.text) return;
+
+    try {
+        const messageRef = doc(
+            db,
+            "conversations",
+            activeConversationId,
+            "messages",
+            messageId
+        );
+
+        const atualizacao = {
+            text: texto,
+            editedAt: serverTimestamp()
+        };
+
+        // Guarda o conteúdo anterior na primeira edição.
+        if (!message.originalText) {
+            atualizacao.originalText = message.text;
+        }
+
+        const batch = writeBatch(db);
+
+        batch.update(messageRef, atualizacao);
+
+        const conversationRef = doc(
+            db,
+            "conversations",
+            activeConversationId
+        );
+
+        const conversationSnap = await getDoc(conversationRef);
+
+        if (
+            conversationSnap.exists() &&
+            conversationSnap.data().lastMessageId === messageId
+        ) {
+            batch.update(conversationRef, {
+                lastMessage: texto,
+                lastMessageAt: serverTimestamp()
+            });
+        }
+
+        await batch.commit();
+
+        messageStatus.textContent = "Mensagem editada.";
+
+    } catch (error) {
+        console.error("Erro ao editar mensagem:", error);
+
+        messageStatus.textContent = erroDePermissao(error)
+            ? "Não foi possível editar. Verifique se o prazo terminou ou se a conversa está indisponível."
+            : "Não foi possível editar a mensagem.";
+    }
+}
+
+// EXCLUIR MENSAGEM
+async function excluirMensagem(messageId, message) {
+    if (message.senderId !== currentUser.uid) return;
+    if (message.deleted) return;
+
+    const confirmar = confirm(
+        "Deseja excluir esta mensagem? Ela deixará de aparecer normalmente na conversa."
+    );
+
+    if (!confirmar) return;
+
+    try {
+        const messageRef = doc(
+            db,
+            "conversations",
+            activeConversationId,
+            "messages",
+            messageId
+        );
+
+        const batch = writeBatch(db);
+
+        batch.update(messageRef, {
+            deleted: true,
+            deletedAt: serverTimestamp()
+        });
+
+        const conversationRef = doc(
+            db,
+            "conversations",
+            activeConversationId
+        );
+
+        const conversationSnap = await getDoc(conversationRef);
+
+        if (
+            conversationSnap.exists() &&
+            conversationSnap.data().lastMessageId === messageId
+        ) {
+            batch.update(conversationRef, {
+                lastMessage: MENSAGEM_EXCLUIDA,
+                lastMessageAt: serverTimestamp()
+            });
+        }
+
+        await batch.commit();
+
+        messageStatus.textContent = "Mensagem excluída.";
+
+    } catch (error) {
+        console.error("Erro ao excluir mensagem:", error);
+
+        messageStatus.textContent = erroDePermissao(error)
+            ? "Não foi possível excluir. A conversa pode estar indisponível."
+            : "Não foi possível excluir a mensagem.";
+    }
+}
+
+// RENDERIZAR MENSAGEM
+function renderizarMensagem(messageDoc) {
+    const message = messageDoc.data();
+    const messageId = messageDoc.id;
+
+    const bubble = document.createElement("div");
+    bubble.className = "message-bubble";
+
+    const minhaMensagem = message.senderId === currentUser.uid;
+
+    if (minhaMensagem) {
+        bubble.classList.add("mine");
+    }
+
+    if (message.deleted) {
+        bubble.classList.add("deleted-message");
+
+        const texto = document.createElement("p");
+        texto.textContent = MENSAGEM_EXCLUIDA;
+
+        const time = document.createElement("time");
+        time.textContent = formatarHorario(message.createdAt);
+
+        bubble.append(texto, time);
+        return bubble;
+    }
+
+    const text = document.createElement("p");
+    text.textContent = message.text || "";
+
+    const time = document.createElement("time");
+    time.textContent = formatarHorario(message.createdAt);
+
+    bubble.append(text, time);
+
+    if (message.editedAt) {
+        const edited = document.createElement("span");
+        edited.className = "edited-label";
+        edited.textContent = "Editada";
+
+        bubble.appendChild(edited);
+    }
+
+    if (minhaMensagem) {
+        const actions = document.createElement("div");
+        actions.className = "message-actions";
+
+        if (podeEditarMensagem(message)) {
+            actions.appendChild(
+                criarBotaoAcao(
+                    "Editar",
+                    "edit-message",
+                    () => editarMensagem(messageId, message)
+                )
+            );
+        }
+
+        actions.appendChild(
+            criarBotaoAcao(
+                "Excluir",
+                "delete-message",
+                () => excluirMensagem(messageId, message)
+            )
+        );
+
+        bubble.appendChild(actions);
+    }
+
+    return bubble;
 }
 
 // CARREGAR MENSAGENS EM TEMPO REAL
@@ -312,50 +668,41 @@ function carregarMensagens(conversationId) {
     unsubscribeMessages = onSnapshot(
         messagesQuery,
         snapshot => {
+            if (activeConversationId !== conversationId) return;
+
+            liberarConversa();
             messagesList.replaceChildren();
 
             if (snapshot.empty) {
                 const empty = document.createElement("p");
                 empty.className = "empty-state";
-                empty.textContent = "Esta conversa ainda não tem mensagens.";
+                empty.textContent =
+                    "Esta conversa ainda não tem mensagens.";
+
                 messagesList.appendChild(empty);
                 return;
             }
 
             snapshot.forEach(messageDoc => {
-                const message = messageDoc.data();
-
-                const bubble = document.createElement("div");
-
-                bubble.className = "message-bubble";
-
-                if (message.senderId === currentUser.uid) {
-                    bubble.classList.add("mine");
-                }
-
-                const text = document.createElement("p");
-                text.textContent = message.text || "";
-
-                const time = document.createElement("time");
-
-                if (message.createdAt?.toDate) {
-                    time.textContent = message.createdAt
-                        .toDate()
-                        .toLocaleTimeString("pt-BR", {
-                            hour: "2-digit",
-                            minute: "2-digit"
-                        });
-                }
-
-                bubble.append(text, time);
-                messagesList.appendChild(bubble);
+                messagesList.appendChild(
+                    renderizarMensagem(messageDoc)
+                );
             });
 
             messagesList.scrollTop = messagesList.scrollHeight;
         },
         error => {
             console.error("Erro ao carregar mensagens:", error);
-            messageStatus.textContent = "Não foi possível carregar as mensagens.";
+
+            if (activeConversationId !== conversationId) return;
+
+            if (erroDePermissao(error)) {
+                mostrarConversaIndisponivel();
+                return;
+            }
+
+            messageStatus.textContent =
+                "Não foi possível carregar as mensagens.";
         }
     );
 }
@@ -365,13 +712,15 @@ messageForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!currentUser || !activeConversationId) return;
+    if (conversaIndisponivel) return;
 
     const text = messageInput.value.trim();
 
     if (!text) return;
 
     if (text.length > 2000) {
-        messageStatus.textContent = "A mensagem ultrapassou o limite permitido.";
+        messageStatus.textContent =
+            "A mensagem ultrapassou o limite permitido.";
         return;
     }
 
@@ -394,26 +743,38 @@ messageForm.addEventListener("submit", async event => {
             activeConversationId
         );
 
-        await setDoc(messageRef, {
+        const batch = writeBatch(db);
+
+        batch.set(messageRef, {
             text,
             senderId: currentUser.uid,
             createdAt: serverTimestamp()
         });
 
-        await updateDoc(conversationRef, {
+        batch.update(conversationRef, {
             lastMessage: text,
             lastSenderId: currentUser.uid,
+            lastMessageId: messageRef.id,
             lastMessageAt: serverTimestamp()
         });
+
+        await batch.commit();
 
         messageInput.value = "";
         messageInput.focus();
 
     } catch (error) {
         console.error("Erro ao enviar mensagem:", error);
-        messageStatus.textContent = "Erro ao enviar. Tente novamente.";
+
+        if (erroDePermissao(error)) {
+            mostrarConversaIndisponivel();
+        } else {
+            messageStatus.textContent =
+                "Não foi possível enviar a mensagem. Tente novamente.";
+        }
+
     } finally {
-        sendMessageBtn.disabled = false;
+        sendMessageBtn.disabled = conversaIndisponivel;
     }
 });
 
@@ -437,6 +798,7 @@ function carregarConversas() {
             conversations.sort((a, b) => {
                 const dateA = a.lastMessageAt?.toMillis?.() || 0;
                 const dateB = b.lastMessageAt?.toMillis?.() || 0;
+
                 return dateB - dateA;
             });
 
@@ -444,7 +806,9 @@ function carregarConversas() {
         },
         error => {
             console.error("Erro ao carregar conversas:", error);
-            conversationList.textContent = "Não foi possível carregar as conversas.";
+
+            conversationList.textContent =
+                "Não foi possível carregar as conversas.";
         }
     );
 }
@@ -456,7 +820,10 @@ function renderizarConversas() {
     if (!conversations.length) {
         const empty = document.createElement("p");
         empty.className = "empty-state";
-        empty.textContent = "Você ainda não tem conversas. Pesquise um jogador para começar.";
+
+        empty.textContent =
+            "Você ainda não tem conversas. Pesquise um jogador para começar.";
+
         conversationList.appendChild(empty);
         return;
     }
@@ -522,6 +889,11 @@ document.addEventListener("click", event => {
     }
 });
 
+// VOLTAR PARA A LISTA NO CELULAR
+backToConversations.addEventListener("click", () => {
+    chatContainer.classList.remove("mobile-chat-open");
+});
+
 // AUTENTICAÇÃO
 onAuthStateChanged(auth, async user => {
     if (!user) {
@@ -539,6 +911,7 @@ onAuthStateChanged(auth, async user => {
 
     } catch (error) {
         console.error("Erro ao inicializar mensagens:", error);
+
         conversationList.textContent =
             "Erro ao carregar. Verifique sua conexão e as permissões.";
     }
@@ -546,6 +919,11 @@ onAuthStateChanged(auth, async user => {
 
 // LIMPEZA DOS OUVINTES
 window.addEventListener("beforeunload", () => {
-    if (unsubscribeConversations) unsubscribeConversations();
-    if (unsubscribeMessages) unsubscribeMessages();
+    if (unsubscribeConversations) {
+        unsubscribeConversations();
+    }
+
+    if (unsubscribeMessages) {
+        unsubscribeMessages();
+    }
 });

@@ -1,3 +1,9 @@
+import {
+    bloquearUsuario,
+    desbloquearUsuario,
+    usuarioEstaBloqueado,
+    denunciarUsuario
+} from "./safety.js";
 
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 
@@ -276,6 +282,129 @@ function aplicarTema() {
     document.body.classList.toggle("light-theme", tema === "light");
 }
 
+async function configurarAcoesDeSeguranca(user, targetUid) {
+    const container = $("#profileSafetyActions");
+    const blockButton = $("#blockPlayerBtn");
+    const reportButton = $("#reportPlayerBtn");
+    const message = $("#safetyActionMessage");
+
+    if (!container || !blockButton || !reportButton) return;
+
+    // Não permite bloquear ou denunciar o próprio perfil.
+    if (user.uid === targetUid) {
+        container.hidden = true;
+        return;
+    }
+
+    container.hidden = false;
+
+    let bloqueado = await usuarioEstaBloqueado(targetUid);
+
+    function atualizarBotaoBloqueio() {
+        blockButton.textContent = bloqueado
+            ? "Desbloquear jogador"
+            : "Bloquear jogador";
+    }
+
+    atualizarBotaoBloqueio();
+
+    blockButton.addEventListener("click", async () => {
+        blockButton.disabled = true;
+        message.textContent = "";
+
+        try {
+            if (bloqueado) {
+                const confirmar = window.confirm(
+                    "Deseja desbloquear este jogador?"
+                );
+
+                if (!confirmar) return;
+
+                await desbloquearUsuario(targetUid);
+
+                bloqueado = false;
+                message.textContent = "Jogador desbloqueado.";
+            } else {
+                const confirmar = window.confirm(
+                    "Deseja bloquear este jogador? Ele não poderá continuar conversando com você pelo Glitch."
+                );
+
+                if (!confirmar) return;
+
+                await bloquearUsuario(targetUid);
+
+                bloqueado = true;
+                message.textContent = "Jogador bloqueado.";
+            }
+
+            atualizarBotaoBloqueio();
+
+        } catch (error) {
+            console.error("Erro ao bloquear/desbloquear:", error);
+            message.textContent =
+                "Não foi possível realizar essa ação.";
+        } finally {
+            blockButton.disabled = false;
+        }
+    });
+
+    reportButton.addEventListener("click", async () => {
+        const opcao = window.prompt(
+            "Escolha o motivo da denúncia:\n\n" +
+            "1 - Spam\n" +
+            "2 - Comportamento inadequado\n" +
+            "3 - Conteúdo impróprio\n" +
+            "4 - Perfil falso\n" +
+            "5 - Outro"
+        );
+
+        if (opcao === null) return;
+
+        const motivos = {
+            "1": "spam",
+            "2": "harassment",
+            "3": "inappropriate_content",
+            "4": "impersonation",
+            "5": "other"
+        };
+
+        const reason = motivos[opcao.trim()];
+
+        if (!reason) {
+            window.alert("Escolha uma opção válida.");
+            return;
+        }
+
+        const details = window.prompt(
+            "Se quiser, explique melhor o que aconteceu:"
+        );
+
+        if (details === null) return;
+
+        reportButton.disabled = true;
+        message.textContent = "";
+
+        try {
+            await denunciarUsuario(
+                targetUid,
+                reason,
+                details
+            );
+
+            message.textContent =
+                "Denúncia enviada. Obrigado por ajudar a manter a comunidade segura.";
+
+        } catch (error) {
+            console.error("Erro ao denunciar:", error);
+
+            message.textContent =
+                "Não foi possível enviar a denúncia. Talvez você já tenha denunciado este perfil.";
+        } finally {
+            reportButton.disabled = false;
+        }
+    });
+}
+
 aplicarTema();
 
 onAuthStateChanged(auth, async (user) => {
@@ -292,13 +421,16 @@ onAuthStateChanged(auth, async (user) => {
         return;
     }
 
-    try {
-        await carregarPerfilPublico(uid);
-    } catch (erro) {
-        console.error("Erro ao carregar perfil público:", erro);
+   try {
+    await carregarPerfilPublico(uid);
 
-        mostrarMensagem(
-            "Não foi possível carregar esse perfil. Verifique se o jogador já possui um perfil público."
-        );
-    }
+    await configurarAcoesDeSeguranca(user, uid);
+
+} catch (erro) {
+    console.error("Erro ao carregar perfil público:", erro);
+
+    mostrarMensagem(
+        "Não foi possível carregar esse perfil. Verifique se o jogador já possui um perfil público."
+    );
+}
 });

@@ -180,6 +180,56 @@
                 padding: 0 15px 20px;
             }
         }
+
+.profile-safety-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 18px 0;
+}
+
+.profile-safety-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 11px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.profile-safety-actions button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.profile-safety-actions button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.profile-safety-actions svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#safetyActionMessage {
+    flex-basis: 100%;
+    color: var(--muted);
+    font-size: 13px;
+}
+
     </style>
 </head>
 
@@ -263,6 +313,29 @@
                     </div>
                 </div>
             </section>
+            
+<div class="profile-safety-actions" id="profileSafetyActions" hidden>
+
+    <button type="button" id="blockPlayerBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M5.6 5.6l12.8 12.8"/>
+        </svg>
+        Bloquear jogador
+    </button>
+
+    <button type="button" id="reportPlayerBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3 22 20H2L12 3z"/>
+            <path d="M12 9v5m0 3h.01"/>
+        </svg>
+        Denunciar perfil
+    </button>
+
+    <p id="safetyActionMessage" aria-live="polite"></p>
+
+</div>
+
 
             <section class="profile-stats">
                 <article class="stat">

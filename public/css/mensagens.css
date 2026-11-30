@@ -1,4 +1,3 @@
-
 * {
     margin: 0;
     padding: 0;
@@ -304,6 +303,27 @@ body {
     color: #ff7a18;
 }
 
+.back-to-conversations {
+    display: none;
+    width: 35px;
+    height: 35px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #ff7a18;
+    cursor: pointer;
+}
+
+.back-to-conversations svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 .messages-list {
     flex: 1;
     padding: 22px;
@@ -314,7 +334,9 @@ body {
 }
 
 .message-bubble {
+    position: relative;
     max-width: 72%;
+    min-width: 110px;
     padding: 11px 14px;
     border-radius: 13px;
     background: #292d36;
@@ -340,6 +362,88 @@ body {
     margin-top: 5px;
     font-size: 10px;
     opacity: .7;
+}
+
+.message-bubble .edited-label {
+    display: inline-block;
+    margin-top: 5px;
+    font-size: 10px;
+    opacity: .7;
+}
+
+.message-bubble.deleted-message {
+    background: #292d36;
+    color: #a6a6a6;
+    border: 1px solid #3a3e48;
+}
+
+.message-bubble.deleted-message p {
+    font-style: italic;
+}
+
+.message-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 7px;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid rgba(255, 255, 255, .15);
+}
+
+.message-actions button {
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, .85);
+    font-size: 11px;
+    cursor: pointer;
+    padding: 3px 0;
+}
+
+.message-actions button:hover {
+    color: white;
+    text-decoration: underline;
+}
+
+.message-actions .delete-message {
+    color: #ffd0b5;
+}
+
+.blocked-notice {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin: 14px 20px 0;
+    padding: 13px 15px;
+    border: 1px solid #5b3a2b;
+    border-radius: 10px;
+    background: rgba(255, 122, 24, .08);
+}
+
+.blocked-notice[hidden] {
+    display: none;
+}
+
+.blocked-notice svg {
+    width: 23px;
+    height: 23px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: #ff9b50;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+}
+
+.blocked-notice strong {
+    display: block;
+    color: #ffb27c;
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.blocked-notice p {
+    color: #aaa;
+    font-size: 12px;
+    line-height: 1.5;
 }
 
 .message-form {
@@ -391,6 +495,10 @@ body {
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
+}
+
+.message-form.blocked {
+    display: none;
 }
 
 .message-status {
@@ -452,11 +560,25 @@ body {
         display: flex;
     }
 
-    .chat-header::before {
-        content: "‹";
-        font-size: 28px;
-        color: #ff7a18;
-        cursor: pointer;
-        margin-right: 5px;
+    .back-to-conversations {
+        display: grid;
+        place-items: center;
+    }
+
+    .chat-header {
+        padding: 13px;
+        gap: 8px;
+    }
+
+    .messages-list {
+        padding: 14px;
+    }
+
+    .message-bubble {
+        max-width: 88%;
+    }
+
+    .message-form {
+        padding: 12px;
     }
 }

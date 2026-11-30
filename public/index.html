@@ -1,83 +1,98 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Glitch - Login</title>
-
+    <title>Glitch - Entrar</title>
     <link rel="stylesheet" href="css/login.css">
 </head>
-
 <body>
+    <main class="auth-layout">
+        <section class="brand-panel" aria-label="Apresentação Glitch">
+            <div class="brand-top">
+                <img src="assets/logo-glitch.png" alt="Glitch" class="brand-logo">
+            </div>
 
-    <div class="login-container">
+            <div class="brand-copy">
+                <span class="eyebrow">
+                    <span class="pulse"></span>
+                    SUA COMUNIDADE GAMER
+                </span>
 
-        <img src="assets/logo-glitch.png"
-             id="logo"
-             class="logo"
-             alt="Glitch">
+                <h1>Seu próximo<br><span>squad começa aqui.</span></h1>
 
-        <img src="assets/logo-glitch-fundo3.png"
-             class="logo-fundo3"
-             alt="">
+                <p>
+                    Conheça jogadores, encontre companhia para suas partidas
+                    e conecte-se com a comunidade.
+                </p>
 
-        <img src="assets/logo-glitch-fundo2.png"
-             class="logo-fundo2"
-             alt="">
+                <div class="game-chips">
+                    <span>Gaming</span>
+                    <span>Comunidade</span>
+                    <span>Conexões</span>
+                </div>
+            </div>
 
-        <img src="assets/logo-glitch-fundo4.png"
-             class="logo-fundo4"
-             alt="">
+            <div class="brand-orb orb-one"></div>
+            <div class="brand-orb orb-two"></div>
 
-        <img src="assets/logo-glitch-fundo.png"
-             class="logo-fundo"
-             alt="">
+            <div class="brand-foot">
+                PLAY TOGETHER. CONNECT BETTER.
+            </div>
+        </section>
 
-        <img src="assets/logo-glitch-fundo5.png"
-             class="logo-fundo-esquerdo-superior"
-             alt="">
+        <section class="auth-panel">
+            <div class="auth-card">
+                <div class="mobile-logo">
+                    <img src="assets/logo-glitch.png" alt="Glitch">
+                </div>
 
-        <img src="assets/logo-glitch-fundo6.png"
-             class="logo-fundo-direito-superior"
-             alt="">
+                <div class="auth-heading">
+                    <span class="eyebrow">BEM-VINDO DE VOLTA</span>
+                    <h2>Entrar</h2>
+                    <p>Continue de onde suas conexões começaram.</p>
+                </div>
 
-         <input
-            type="text"
-            id="nome"
-            placeholder="Seu nome"
-        >
+                <form id="loginForm" autocomplete="on">
+                    <label for="email">E-mail</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="voce@exemplo.com"
+                        autocomplete="email"
+                        required
+                    >
 
-        <input
-            type="email"
-            id="email"
-            placeholder="Email"
-            required
-        >
+                    <label for="senha">Senha</label>
+                    <input
+                        type="password"
+                        id="senha"
+                        name="senha"
+                        placeholder="Digite sua senha"
+                        autocomplete="current-password"
+                        required
+                    >
 
-        <input
-            type="password"
-            id="senha"
-            placeholder="Senha"
-            required
-        >
+                    <button type="button" id="loginBtn" class="primary-button">
+                        Entrar <span aria-hidden="true">→</span>
+                    </button>
+                </form>
 
-        <button type="button" id="loginBtn">
-            Entrar
-        </button>
+                <p id="erro" role="alert" aria-live="polite"></p>
 
-        <p id="erro"></p>
+                <div class="auth-switch">
+                    Ainda não tem uma conta?
+                    <a href="registro.html">Criar conta</a>
+                </div>
 
-        <p>
-            Não tem uma conta?
-            <a href="registro.html">Cadastre-se</a>
-        </p>
-
-    </div>
+                <div class="auth-legal">
+                    Ao continuar, você entra na comunidade Glitch.
+                </div>
+            </div>
+        </section>
+    </main>
 
     <script type="module" src="js/app.js"></script>
-
 </body>
 </html>
