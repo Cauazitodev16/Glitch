@@ -22,7 +22,10 @@ import {
     orderBy,
     startAt,
     endAt,
-    limit
+    limit,
+    onSnapshot,
+    updateDoc,
+    writeBatch
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 /* =========================================
@@ -67,6 +70,9 @@ const totalEventsElement = $("#totalEvents");
 let usuarioAtual = null;
 let temporizadorBusca = null;
 let ultimaBusca = 0;
+
+let unsubscribeNotificacoes = null;
+let notificacoesAtuais = [];
 
 const bloqueioCache = new Map();
 
@@ -217,9 +223,6 @@ async function usuarioBloqueado(uid) {
 
     } catch (error) {
         console.error("Erro ao verificar bloqueio:", error);
-
-        // Não exibe o resultado se não foi possível
-        // confirmar o estado do bloqueio.
         return null;
     }
 }
@@ -231,11 +234,20 @@ async function usuarioBloqueado(uid) {
 onAuthStateChanged(auth, async user => {
     if (!user) {
         usuarioAtual = null;
+
+        if (unsubscribeNotificacoes) {
+            unsubscribeNotificacoes();
+            unsubscribeNotificacoes = null;
+        }
+
         window.location.replace("index.html");
         return;
     }
 
     usuarioAtual = user;
+
+    // Inicia as notificações somente após confirmar o login.
+    iniciarNotificacoes(user);
 
     try {
         await carregarPerfilUsuario(user);
@@ -260,11 +272,6 @@ async function carregarPerfilUsuario(user) {
     if (usernameElement) {
         usernameElement.textContent = nomeDoJogador(dados);
     }
-
-    /*
-     * Publica somente os campos previstos
-     * nas regras atuais do Firestore.
-     */
 
     const perfilPublico = {
         uid: user.uid,
@@ -315,20 +322,9 @@ async function carregarPerfilUsuario(user) {
 
 async function carregarEstatisticas() {
     await Promise.all([
-        carregarContagem(
-            "publicUsers",
-            totalUsersElement
-        ),
-
-        carregarContagem(
-            "lobbies",
-            totalLobbiesElement
-        ),
-
-        carregarContagem(
-            "events",
-            totalEventsElement
-        )
+        carregarContagem("publicUsers", totalUsersElement),
+        carregarContagem("lobbies", totalLobbiesElement),
+        carregarContagem("events", totalEventsElement)
     ]);
 }
 
@@ -350,6 +346,314 @@ async function carregarContagem(nomeColecao, elemento) {
 
         elemento.textContent = "—";
     }
+}
+
+/* =========================================
+   NOTIFICAÇÕES
+========================================= */
+
+const notificationPanel = $("#notificationPanel");
+const notificationList = $("#notificationList");
+const markAllNotifications = $("#markAllNotifications");
+
+const notificationTriggers = document.querySelectorAll(
+    ".notification-trigger"
+);
+
+function atualizarContadorNotificacoes() {
+    const quantidade = notificacoesAtuais.filter(
+        notificacao => !notificacao.read
+    ).length;
+
+    document.querySelectorAll(".notification-count").forEach(badge => {
+        if (quantidade > 0) {
+            badge.textContent = quantidade > 99 ? "99+" : quantidade;
+            badge.classList.add("visible");
+        } else {
+            badge.textContent = "";
+            badge.classList.remove("visible");
+        }
+    });
+}
+
+function iconeNotificacao(tipo) {
+    const icones = {
+        message: "💬",
+        friend: "👤",
+        follow: "👥",
+        call: "📞",
+        game: "🎮"
+    };
+
+    return icones[tipo] || "🔔";
+}
+
+function formatarDataNotificacao(timestamp) {
+    if (!timestamp || typeof timestamp.toDate !== "function") {
+        return "Agora";
+    }
+
+    const data = timestamp.toDate();
+
+    return data.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+}
+
+function mostrarEstadoNotificacoes(texto, icone = "🔔") {
+    if (!notificationList) return;
+
+    notificationList.replaceChildren();
+
+    const estado = document.createElement("div");
+    estado.className = "notification-empty";
+
+    const emoji = document.createElement("span");
+    emoji.textContent = icone;
+
+    const mensagem = document.createElement("p");
+    mensagem.textContent = texto;
+
+    estado.append(emoji, mensagem);
+    notificationList.appendChild(estado);
+}
+
+function renderizarNotificacoes() {
+    if (!notificationList) return;
+
+    notificationList.replaceChildren();
+
+    atualizarContadorNotificacoes();
+
+    if (notificacoesAtuais.length === 0) {
+        mostrarEstadoNotificacoes(
+            "Você ainda não recebeu notificações."
+        );
+        return;
+    }
+
+    notificacoesAtuais.forEach(notificacao => {
+        const item = document.createElement("article");
+
+        item.className = "notification-item";
+
+        if (!notificacao.read) {
+            item.classList.add("unread");
+        }
+
+        const icone = document.createElement("div");
+        icone.className = "notification-icon";
+        icone.textContent = iconeNotificacao(notificacao.type);
+
+        const conteudo = document.createElement("div");
+        conteudo.className = "notification-content";
+
+        const titulo = document.createElement("strong");
+        titulo.textContent = notificacao.title || "Notificação";
+
+        const corpo = document.createElement("p");
+        corpo.textContent = notificacao.body || "";
+
+        const data = document.createElement("time");
+        data.textContent = formatarDataNotificacao(
+            notificacao.createdAt
+        );
+
+        conteudo.append(titulo, corpo, data);
+        item.append(icone, conteudo);
+
+        if (!notificacao.read) {
+            const ponto = document.createElement("span");
+            ponto.className = "notification-dot";
+            item.appendChild(ponto);
+        }
+
+        item.addEventListener("click", async () => {
+            await abrirNotificacao(notificacao);
+        });
+
+        notificationList.appendChild(item);
+    });
+}
+
+async function abrirNotificacao(notificacao) {
+    if (!usuarioAtual) return;
+
+    try {
+        if (!notificacao.read) {
+            const referencia = doc(
+                db,
+                "notifications",
+                usuarioAtual.uid,
+                "items",
+                notificacao.id
+            );
+
+            await updateDoc(referencia, {
+                read: true
+            });
+        }
+
+        // Se a notificação for de uma conversa,
+        // abre a conversa correspondente.
+        if (notificacao.conversationId) {
+            window.location.href =
+                `mensagens.html?conversation=${encodeURIComponent(
+                    notificacao.conversationId
+                )}`;
+        }
+
+    } catch (error) {
+        console.error("Erro ao abrir notificação:", error);
+    }
+}
+
+function iniciarNotificacoes(user) {
+    if (unsubscribeNotificacoes) {
+        unsubscribeNotificacoes();
+    }
+
+    mostrarEstadoNotificacoes("Carregando notificações...");
+
+    const referencia = collection(
+        db,
+        "notifications",
+        user.uid,
+        "items"
+    );
+
+    const consulta = query(
+        referencia,
+        orderBy("createdAt", "desc"),
+        limit(30)
+    );
+
+    unsubscribeNotificacoes = onSnapshot(
+        consulta,
+
+        snapshot => {
+            notificacoesAtuais = snapshot.docs.map(documento => ({
+                id: documento.id,
+                ...documento.data()
+            }));
+
+            renderizarNotificacoes();
+        },
+
+        error => {
+            console.error(
+                "Erro ao carregar notificações:",
+                error
+            );
+
+            mostrarEstadoNotificacoes(
+                "Não foi possível carregar as notificações."
+            );
+        }
+    );
+}
+
+/* =========================================
+   ABRIR E FECHAR MINI ABA
+========================================= */
+
+function fecharPainelNotificacoes() {
+    if (!notificationPanel) return;
+
+    notificationPanel.classList.remove("visible");
+    notificationPanel.setAttribute("aria-hidden", "true");
+
+    notificationTriggers.forEach(botao => {
+        botao.setAttribute("aria-expanded", "false");
+    });
+}
+
+function alternarPainelNotificacoes() {
+    if (!notificationPanel) return;
+
+    const aberto = notificationPanel.classList.contains("visible");
+
+    if (aberto) {
+        fecharPainelNotificacoes();
+        return;
+    }
+
+    notificationPanel.classList.add("visible");
+    notificationPanel.setAttribute("aria-hidden", "false");
+
+    notificationTriggers.forEach(botao => {
+        botao.setAttribute("aria-expanded", "true");
+    });
+}
+
+notificationTriggers.forEach(botao => {
+    botao.addEventListener("click", event => {
+        event.stopPropagation();
+        alternarPainelNotificacoes();
+    });
+});
+
+document.addEventListener("click", event => {
+    if (!event.target.closest("#notificationPanel") &&
+        !event.target.closest(".notification-trigger")) {
+        fecharPainelNotificacoes();
+    }
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        fecharPainelNotificacoes();
+    }
+});
+
+/* =========================================
+   MARCAR TODAS COMO LIDAS
+========================================= */
+
+if (markAllNotifications) {
+    markAllNotifications.addEventListener("click", async () => {
+        if (!usuarioAtual) return;
+
+        const naoLidas = notificacoesAtuais.filter(
+            notificacao => !notificacao.read
+        );
+
+        if (naoLidas.length === 0) return;
+
+        markAllNotifications.disabled = true;
+
+        try {
+            const lote = writeBatch(db);
+
+            naoLidas.forEach(notificacao => {
+                const referencia = doc(
+                    db,
+                    "notifications",
+                    usuarioAtual.uid,
+                    "items",
+                    notificacao.id
+                );
+
+                lote.update(referencia, {
+                    read: true
+                });
+            });
+
+            await lote.commit();
+
+        } catch (error) {
+            console.error(
+                "Erro ao marcar notificações como lidas:",
+                error
+            );
+        } finally {
+            markAllNotifications.disabled = false;
+        }
+    });
 }
 
 /* =========================================
@@ -565,7 +869,10 @@ function carregarTemaSalvo() {
             document.body.classList.add("light-mode");
         }
     } catch (error) {
-        console.warn("Não foi possível recuperar o tema salvo:", error);
+        console.warn(
+            "Não foi possível recuperar o tema salvo:",
+            error
+        );
     }
 
     atualizarBotaoTema();
@@ -581,7 +888,10 @@ function alternarTema() {
     try {
         localStorage.setItem("tema", temaAtual);
     } catch (error) {
-        console.warn("Não foi possível salvar a preferência de tema:", error);
+        console.warn(
+            "Não foi possível salvar a preferência de tema:",
+            error
+        );
     }
 
     atualizarBotaoTema();
@@ -592,4 +902,3 @@ carregarTemaSalvo();
 if (themeToggle) {
     themeToggle.addEventListener("click", alternarTema);
 }
-

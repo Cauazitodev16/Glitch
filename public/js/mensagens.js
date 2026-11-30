@@ -1,4 +1,3 @@
-
 import {
     initializeApp,
     getApps,
@@ -544,90 +543,7 @@ function criarBotaoAcao(texto, classe, callback) {
     return button;
 }
 
-async function editarMensagem(messageId, message) {
-    if (!podeEditarMensagem(message)) {
-        messageStatus.textContent =
-            "O prazo de 15 minutos para editar esta mensagem terminou.";
-
-        return;
-    }
-
-    const novoTexto = prompt(
-        "Edite sua mensagem:",
-        message.text || ""
-    );
-
-    if (novoTexto === null) return;
-
-    const texto = novoTexto.trim();
-
-    if (!texto) {
-        messageStatus.textContent = "A mensagem não pode ficar vazia.";
-        return;
-    }
-
-    if (texto.length > 2000) {
-        messageStatus.textContent =
-            "A mensagem ultrapassou o limite de 2000 caracteres.";
-
-        return;
-    }
-
-    if (texto === message.text) return;
-
-    try {
-        const messageRef = doc(
-            db,
-            "conversations",
-            activeConversationId,
-            "messages",
-            messageId
-        );
-
-        const conversationRef = doc(
-            db,
-            "conversations",
-            activeConversationId
-        );
-
-        const batch = writeBatch(db);
-
-        const atualizacao = {
-            text: texto,
-            editedAt: serverTimestamp()
-        };
-
-        if (!Object.prototype.hasOwnProperty.call(message, "originalText")) {
-            atualizacao.originalText = message.text;
-        }
-
-        batch.update(messageRef, atualizacao);
-
-        const conversationSnap = await getDoc(conversationRef);
-
-        if (
-            conversationSnap.exists() &&
-            conversationSnap.data().lastMessageId === messageId
-        ) {
-            batch.update(conversationRef, {
-                lastMessage: texto,
-                lastMessageAt: serverTimestamp()
-            });
-        }
-
-        await batch.commit();
-
-        messageStatus.textContent = "Mensagem editada.";
-    } catch (error) {
-        console.error("Erro ao editar mensagem:", error);
-
-        messageStatus.textContent = erroDePermissao(error)
-            ? "Não foi possível editar. Confira o prazo de 15 minutos e as regras do Firestore."
-            : "Não foi possível editar a mensagem. Tente novamente.";
-    }
-}
-
-
+    
 async function excluirMensagem(messageId, message) {
     if (
         message.senderId !== currentUser.uid ||
@@ -693,7 +609,6 @@ async function excluirMensagem(messageId, message) {
             : "Não foi possível excluir a mensagem. Tente novamente.";
     }
 }
-
 
 function renderizarMensagem(messageDoc) {
     const message = messageDoc.data();
@@ -898,10 +813,7 @@ messageForm.addEventListener("submit", async event => {
     } finally {
         sendMessageBtn.disabled = conversaIndisponivel;
     }
-});
-
-// CARREGAR CONVERSAS INDIVIDUALMENTE
-
+});// EDIÇÃO DE MENSAGENS
 async function editarMensagem(messageId, message) {
     if (!podeEditarMensagem(message)) {
         messageStatus.textContent =
@@ -940,7 +852,7 @@ async function editarMensagem(messageId, message) {
             "messages",
             messageId
         );
-
+        
         // Atualiza primeiro a mensagem.
         await updateDoc(messageRef, {
             text: texto,
@@ -985,7 +897,72 @@ async function editarMensagem(messageId, message) {
     }
 }
 
-async function renderizarConversas() {
+
+// CARREGAR CONVERSAS INDIVIDUALMENTE
+// Cada conversa usa o ID formado pelos dois UIDs em ordem alfabética.
+async function carregarConversas() {
+    conversations = [];
+
+    const resultados = await Promise.all(
+        publicPlayers.map(async player => {
+            const conversationId = criarIdConversa(
+                currentUser.uid,
+                player.uid
+            );
+
+            try {
+                const conversationSnap = await getDoc(
+                    doc(db, "conversations", conversationId)
+                );
+
+                if (!conversationSnap.exists()) {
+                    return null;
+                }
+
+                const data = conversationSnap.data();
+
+                // Só adiciona conversas das quais o usuário atual participa.
+                if (
+                    !Array.isArray(data.members) ||
+                    !data.members.includes(currentUser.uid)
+                ) {
+                    return null;
+                }
+
+                return {
+                    id: conversationSnap.id,
+                    ...data
+                };
+            } catch (error) {
+                // É normal não ter permissão para ler conversas entre outros jogadores.
+                if (!erroDePermissao(error)) {
+                    console.warn(
+                        `Não foi possível carregar a conversa com ${player.uid}:`,
+                        error
+                    );
+                }
+
+                return null;
+            }
+        })
+    );
+
+    conversations = resultados
+        .filter(Boolean)
+        .sort((a, b) => {
+            const dataA = a.lastMessageAt?.toDate
+                ? a.lastMessageAt.toDate().getTime()
+                : 0;
+
+            const dataB = b.lastMessageAt?.toDate
+                ? b.lastMessageAt.toDate().getTime()
+                : 0;
+
+            return dataB - dataA;
+        });
+
+    await renderizarConversas();
+}async function renderizarConversas() {
     const renderId = ++numeroRenderConversas;
 
     conversationList.replaceChildren();

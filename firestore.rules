@@ -241,7 +241,6 @@ service cloud.firestore {
           && request.resource.data.senderId == resource.data.senderId
           && request.resource.data.createdAt == resource.data.createdAt
           && (
-            // EDITAR: somente dentro de 15 minutos
             (
               resource.data.deleted != true
               && request.time <= resource.data.createdAt + duration.value(15, 'm')
@@ -255,10 +254,7 @@ service cloud.firestore {
               && request.resource.data.edited == true
               && request.resource.data.editedAt == request.time
             )
-
             ||
-
-            // EXCLUIR: somente a própria mensagem
             (
               resource.data.deleted != true
               && request.resource.data.diff(resource.data).affectedKeys()
@@ -270,7 +266,6 @@ service cloud.firestore {
             )
           );
 
-        // Exclusão física não permitida
         allow delete: if false;
       }
     }
@@ -345,6 +340,73 @@ service cloud.firestore {
         allow read, create: if callParticipant();
         allow update, delete: if false;
       }
+    }
+
+    // NOTIFICAÇÕES
+    match /notifications/{userId}/items/{notificationId} {
+
+      // Somente o destinatário pode consultar.
+      allow get, list: if signedIn()
+        && request.auth.uid == userId;
+
+      // Notificação de mensagem enviada por um participante
+      // para o outro participante da mesma conversa.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'type',
+          'title',
+          'body',
+          'senderId',
+          'conversationId',
+          'read',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'type',
+          'title',
+          'body',
+          'senderId',
+          'conversationId',
+          'read',
+          'createdAt'
+        ])
+        && request.resource.data.type == 'message'
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 300
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.senderId != userId
+        && request.resource.data.conversationId is string
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time
+        && isConversationMember(
+          request.resource.data.conversationId
+        )
+        && exists(
+          /databases/$(database)/documents/conversations/$(
+            request.resource.data.conversationId
+          )
+        )
+        && userId in get(
+          /databases/$(database)/documents/conversations/$(
+            request.resource.data.conversationId
+          )
+        ).data.members
+        && !conversationHasBlock(
+          request.resource.data.conversationId
+        );
+
+      // O destinatário pode marcar como lida.
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+
+      // O destinatário pode excluir.
+      allow delete: if signedIn()
+        && request.auth.uid == userId;
     }
 
     // DENÚNCIAS

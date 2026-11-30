@@ -758,3 +758,73 @@ body.light-mode .search-message {
         font-size: 11px;
     }
 }
+
+.notification-container {
+    position: relative;
+}
+
+#notificationButton {
+    position: relative;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+#notificationCount {
+    position: absolute;
+    top: -5px;
+    right: -8px;
+    background: #ff6b35;
+    color: white;
+    border-radius: 20px;
+    padding: 2px 6px;
+    font-size: 11px;
+}
+
+.notification-list {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 40px;
+    width: 310px;
+    max-height: 400px;
+    overflow-y: auto;
+    background: #20232b;
+    border: 1px solid #393d48;
+    border-radius: 12px;
+    z-index: 1000;
+    padding: 10px;
+}
+
+.notification-list.visible {
+    display: block;
+}
+
+.notification-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 12px;
+    margin-bottom: 6px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: white;
+    cursor: pointer;
+}
+
+.notification-item.unread {
+    background: #343944;
+    border-left: 3px solid #ff6b35;
+}
+
+.notification-item p {
+    margin: 5px 0;
+    color: #c0c3cc;
+}
+
+.notification-item small {
+    color: #9298a5;
+}
