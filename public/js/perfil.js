@@ -1,5 +1,9 @@
 
-import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import {
+    initializeApp,
+    getApps,
+    getApp
+} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 
 import {
     getAuth,
@@ -14,21 +18,21 @@ import {
     doc,
     getDoc,
     setDoc,
-    updateDoc,
     writeBatch
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjt0g",
-  authDomain: "meetq-9b370.firebaseapp.com",
-  projectId: "meetq-9b370",
-  storageBucket: "meetq-9b370.firebasestorage.app",
-  messagingSenderId: "889397323612",
-  appId: "1:889397323612:web:fb375053f9cb15e7168399"
+    apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjt0g",
+    authDomain: "meetq-9b370.firebaseapp.com",
+    projectId: "meetq-9b370",
+    storageBucket: "meetq-9b370.firebasestorage.app",
+    messagingSenderId: "889397323612",
+    appId: "1:889397323612:web:fb375053f9cb15e7168399"
 };
 
-// Firebase
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const app = getApps().length
+    ? getApp()
+    : initializeApp(firebaseConfig);
 
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -42,21 +46,32 @@ const $ = (seletor) => document.querySelector(seletor);
 // MENSAGENS DE AVISO
 function mensagem(seletor, texto) {
     const elemento = $(seletor);
-    if (elemento) elemento.textContent = texto;
+
+    if (elemento) {
+        elemento.textContent = texto;
+    }
 }
 
 function atualizarTexto(seletor, texto) {
     const elemento = $(seletor);
-    if (elemento) elemento.textContent = texto ?? "";
+
+    if (elemento) {
+        elemento.textContent = texto ?? "";
+    }
 }
 
 // VALIDAR IMAGENS
 function imagemSegura(url) {
-    if (!url || typeof url !== "string") return "";
+    if (!url || typeof url !== "string") {
+        return "";
+    }
 
     try {
         const endereco = new URL(url);
-        return endereco.protocol === "https:" ? endereco.href : "";
+
+        return endereco.protocol === "https:"
+            ? endereco.href
+            : "";
     } catch {
         return "";
     }
@@ -76,14 +91,41 @@ function referenciaPublica() {
 function montarDadosPublicos(dados) {
     const nome = dados.name || "Jogador";
 
+    const jogos = Array.isArray(dados.favoriteGames)
+        ? dados.favoriteGames
+        : [];
+
+    const emblemas = Array.isArray(dados.badges)
+        ? dados.badges
+        : [];
+
+    const publicacoes = Array.isArray(dados.posts)
+        ? dados.posts
+        : [];
+
     return {
         uid: usuarioAtual.uid,
+
         name: nome,
         displayName: nome,
+        nameLower: nome.toLowerCase(),
+
         bio: dados.bio || "",
+        about: dados.about || "",
+
         photoURL: imagemSegura(dados.photoURL),
+        coverURL: imagemSegura(dados.coverURL),
+
         status: dados.status || "offline",
-        platform: dados.platform || ""
+        platform: dados.platform || "",
+
+        favoriteGames: jogos,
+        badges: emblemas,
+        posts: publicacoes,
+
+        postsCount: dados.postsCount ?? publicacoes.length,
+        friendsCount: dados.friendsCount ?? 0,
+        eventsCount: dados.eventsCount ?? 0
     };
 }
 
@@ -103,7 +145,6 @@ async function salvarDados(dados) {
 
     const dadosPublicos = montarDadosPublicos(novosDados);
 
-    // Salva os dois documentos na mesma operação.
     const batch = writeBatch(db);
 
     batch.update(perfilRef, dados);
@@ -146,7 +187,6 @@ async function carregarPerfil(user) {
             eventsCount: 0
         };
 
-        // Cria o perfil privado.
         const batch = writeBatch(db);
 
         batch.set(perfilRef, dadosPerfil);
@@ -160,8 +200,7 @@ async function carregarPerfil(user) {
         await batch.commit();
     }
 
-    // Sincroniza também perfis antigos que ainda não possuem
-    // documento em publicUsers.
+    // Sincroniza perfis antigos e mantém os dados públicos atualizados.
     await setDoc(
         publicoRef,
         montarDadosPublicos(dadosPerfil),
@@ -169,6 +208,7 @@ async function carregarPerfil(user) {
     );
 
     renderizarPerfil();
+
     perfilCarregado = true;
 }
 
@@ -176,7 +216,10 @@ async function carregarPerfil(user) {
 function renderizarPerfil() {
     if (!dadosPerfil) return;
 
-    atualizarTexto("#username", dadosPerfil.name || "Jogador");
+    atualizarTexto(
+        "#username",
+        dadosPerfil.name || "Jogador"
+    );
 
     atualizarTexto(
         "#userBio",
@@ -218,8 +261,11 @@ function renderizarPerfil() {
             offline: "● Offline"
         };
 
-        statusBadge.textContent = nomes[status] || "● Offline";
-        statusBadge.className = `status-badge status-${status}`;
+        statusBadge.textContent =
+            nomes[status] || "● Offline";
+
+        statusBadge.className =
+            `status-badge status-${status}`;
     }
 
     // PLATAFORMA
@@ -245,9 +291,18 @@ function renderizarPerfil() {
             img.src = foto;
             img.alt = "Foto de perfil";
 
+            img.onerror = () => {
+                avatar.replaceChildren();
+                avatar.textContent = obterIniciais(
+                    dadosPerfil.name
+                );
+            };
+
             avatar.appendChild(img);
         } else {
-            avatar.textContent = "👤";
+            avatar.textContent = obterIniciais(
+                dadosPerfil.name
+            );
         }
     }
 
@@ -285,6 +340,27 @@ function renderizarPerfil() {
     renderizarPublicacoes();
 }
 
+// INICIAIS DO AVATAR
+function obterIniciais(nome) {
+    const partes = String(nome || "Jogador")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+
+    if (partes.length === 0) {
+        return "J";
+    }
+
+    if (partes.length === 1) {
+        return partes[0].substring(0, 2).toUpperCase();
+    }
+
+    return (
+        partes[0][0] +
+        partes[partes.length - 1][0]
+    ).toUpperCase();
+}
+
 // EDITAR PERFIL
 $("#editProfileBtn")?.addEventListener("click", async () => {
     if (!dadosPerfil) return;
@@ -295,6 +371,11 @@ $("#editProfileBtn")?.addEventListener("click", async () => {
     );
 
     if (nome === null) return;
+
+    if (nome.trim().length > 40) {
+        alert("O nome deve ter no máximo 40 caracteres.");
+        return;
+    }
 
     const bio = prompt(
         "Escreva sua biografia:",
@@ -341,6 +422,8 @@ $("#previewPhotoBtn")?.addEventListener("click", () => {
     }
 
     const preview = $("#photoPreview");
+
+    if (!preview) return;
 
     preview.src = url;
     preview.hidden = false;
@@ -398,6 +481,8 @@ $("#previewCoverBtn")?.addEventListener("click", () => {
 
     const preview = $("#coverPreview");
 
+    if (!preview) return;
+
     preview.src = url;
     preview.hidden = false;
 
@@ -424,7 +509,10 @@ $("#saveCoverBtn")?.addEventListener("click", async () => {
 
         renderizarPerfil();
 
-        mensagem("#coverMessage", "Capa salva com sucesso!");
+        mensagem(
+            "#coverMessage",
+            "Capa salva com sucesso!"
+        );
     } catch (erro) {
         console.error(erro);
 
@@ -438,11 +526,25 @@ $("#saveCoverBtn")?.addEventListener("click", async () => {
 // PREFERÊNCIAS
 $("#savePreferencesBtn")?.addEventListener("click", async () => {
     const status = $("#statusSelect")?.value || "offline";
-
     const platform = $("#platformSelect")?.value || "";
-
     const accentColor =
         $("#accentColor")?.value || "#ff7a18";
+
+    if (!["online", "away", "offline"].includes(status)) {
+        mensagem(
+            "#preferencesMessage",
+            "Selecione um status válido."
+        );
+        return;
+    }
+
+    if (!/^#[0-9a-fA-F]{6}$/.test(accentColor)) {
+        mensagem(
+            "#preferencesMessage",
+            "Selecione uma cor válida."
+        );
+        return;
+    }
 
     try {
         await salvarDados({
@@ -494,15 +596,13 @@ function renderizarJogos() {
 
         card.className = "game-card";
 
-        const nome =
-            typeof jogo === "string"
-                ? jogo
-                : jogo.name;
+        const nome = typeof jogo === "string"
+            ? jogo
+            : jogo.name;
 
-        const imagem =
-            typeof jogo === "object"
-                ? imagemSegura(jogo.imageURL)
-                : "";
+        const imagem = typeof jogo === "object"
+            ? imagemSegura(jogo.imageURL)
+            : "";
 
         if (imagem) {
             const img = document.createElement("img");
@@ -511,14 +611,15 @@ function renderizarJogos() {
             img.alt = nome || "Jogo favorito";
             img.loading = "lazy";
 
+            img.onerror = () => {
+                img.replaceWith(
+                    criarPlaceholderJogo()
+                );
+            };
+
             card.appendChild(img);
         } else {
-            const placeholder = document.createElement("div");
-
-            placeholder.className = "game-placeholder";
-            placeholder.textContent = "🎮";
-
-            card.appendChild(placeholder);
+            card.appendChild(criarPlaceholderJogo());
         }
 
         const titulo = document.createElement("p");
@@ -532,7 +633,10 @@ function renderizarJogos() {
         remover.type = "button";
         remover.className = "remove-game";
         remover.textContent = "×";
-        remover.setAttribute("aria-label", "Remover jogo");
+        remover.setAttribute(
+            "aria-label",
+            "Remover jogo"
+        );
 
         remover.addEventListener("click", () => {
             removerJogo(indice);
@@ -544,6 +648,15 @@ function renderizarJogos() {
     });
 }
 
+function criarPlaceholderJogo() {
+    const placeholder = document.createElement("div");
+
+    placeholder.className = "game-placeholder";
+    placeholder.textContent = "🎮";
+
+    return placeholder;
+}
+
 $("#addGameBtn")?.addEventListener("click", async () => {
     if (!dadosPerfil) return;
 
@@ -553,7 +666,10 @@ $("#addGameBtn")?.addEventListener("click", async () => {
         $("#gameImageInput")?.value.trim();
 
     if (!nome) {
-        mensagem("#gamesMessage", "Digite o nome do jogo.");
+        mensagem(
+            "#gamesMessage",
+            "Digite o nome do jogo."
+        );
         return;
     }
 
@@ -587,7 +703,10 @@ $("#addGameBtn")?.addEventListener("click", async () => {
 
         renderizarJogos();
 
-        mensagem("#gamesMessage", "Jogo adicionado!");
+        mensagem(
+            "#gamesMessage",
+            "Jogo adicionado!"
+        );
     } catch (erro) {
         console.error(erro);
 
@@ -612,7 +731,10 @@ async function removerJogo(indice) {
 
         renderizarJogos();
 
-        mensagem("#gamesMessage", "Jogo removido.");
+        mensagem(
+            "#gamesMessage",
+            "Jogo removido."
+        );
     } catch (erro) {
         console.error(erro);
 
@@ -648,7 +770,10 @@ $("#saveBadgesBtn")?.addEventListener("click", async () => {
             badges
         });
 
-        mensagem("#badgesMessage", "Emblemas salvos!");
+        mensagem(
+            "#badgesMessage",
+            "Emblemas salvos!"
+        );
     } catch (erro) {
         console.error(erro);
 
@@ -698,12 +823,12 @@ function renderizarPublicacoes() {
 
         autor.appendChild(nomeAutor);
 
-        const texto = document.createElement("p");
+        const textoPost = document.createElement("p");
 
-        texto.className = "post-text";
-        texto.textContent = post.text || "";
+        textoPost.className = "post-text";
+        textoPost.textContent = post.text || "";
 
-        artigo.append(autor, texto);
+        artigo.append(autor, textoPost);
 
         const imagemUrl = imagemSegura(post.imageURL);
 
@@ -725,12 +850,12 @@ function renderizarPublicacoes() {
 $("#publishPostBtn")?.addEventListener("click", async () => {
     if (!dadosPerfil) return;
 
-    const texto = $("#postTextInput")?.value.trim();
+    const textoPost = $("#postTextInput")?.value.trim();
 
     const imagemInformada =
         $("#postImageInput")?.value.trim();
 
-    if (!texto && !imagemInformada) {
+    if (!textoPost && !imagemInformada) {
         mensagem(
             "#postMessage",
             "Escreva algo ou adicione um link de imagem."
@@ -754,7 +879,7 @@ $("#publishPostBtn")?.addEventListener("click", async () => {
     ];
 
     posts.push({
-        text: texto,
+        text: textoPost,
         imageURL: imagemSegura(imagemInformada),
         author: dadosPerfil.name || "Jogador",
         createdAt: new Date().toISOString()
@@ -776,7 +901,10 @@ $("#publishPostBtn")?.addEventListener("click", async () => {
             posts.length
         );
 
-        mensagem("#postMessage", "Publicação criada!");
+        mensagem(
+            "#postMessage",
+            "Publicação criada!"
+        );
     } catch (erro) {
         console.error(erro);
 
@@ -814,11 +942,14 @@ const temaSalvo = localStorage.getItem("tema") || "dark";
 aplicarTema(temaSalvo);
 
 themeToggle?.addEventListener("click", () => {
-    const novoTema =
+    const temaAtual =
         document.body.classList.contains("light-theme") ||
         document.body.classList.contains("light-mode")
-            ? "dark"
-            : "light";
+            ? "light"
+            : "dark";
+
+    const novoTema =
+        temaAtual === "light" ? "dark" : "light";
 
     localStorage.setItem("tema", novoTema);
 

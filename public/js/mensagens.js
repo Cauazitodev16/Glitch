@@ -1,3 +1,4 @@
+
 import {
     initializeApp,
     getApps,
@@ -15,15 +16,13 @@ import {
     doc,
     getDoc,
     getDocs,
-    setDoc,
-    updateDoc,
+    runTransaction,
+    writeBatch,
     query,
     where,
     onSnapshot,
     orderBy,
-    serverTimestamp,
-    runTransaction,
-    writeBatch
+    serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -35,63 +34,47 @@ const firebaseConfig = {
     appId: "1:889397323612:web:fb375053f9cb15e7168399"
 };
 
-const app = getApps().length
-    ? getApp()
-    : initializeApp(firebaseConfig);
-
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
 const TEMPO_EDICAO = 15 * 60 * 1000;
 const MENSAGEM_EXCLUIDA = "Esta mensagem foi excluída.";
+const AVATAR_PADRAO_FUNDO = "#343944";
 
-// ELEMENTOS
+// Elementos da página
 const userSearch = document.getElementById("userSearch");
 const searchResults = document.getElementById("searchResults");
 const conversationList = document.getElementById("conversationList");
-
 const chatEmpty = document.getElementById("chatEmpty");
 const chatActive = document.getElementById("chatActive");
 const chatContainer = document.querySelector(".chat-container");
-
 const chatAvatar = document.getElementById("chatAvatar");
 const chatName = document.getElementById("chatName");
-
 const messagesList = document.getElementById("messagesList");
 const messageForm = document.getElementById("messageForm");
 const messageInput = document.getElementById("messageInput");
 const sendMessageBtn = document.getElementById("sendMessageBtn");
 const messageStatus = document.getElementById("messageStatus");
-
 const blockedNotice = document.getElementById("blockedNotice");
 const backToConversations = document.getElementById("backToConversations");
 
 let currentUser = null;
 let currentUserName = "Jogador";
 let currentUserPhoto = "";
-
 let publicPlayers = [];
 let conversations = [];
 let activeConversationId = null;
 let activePlayer = null;
-
 let unsubscribeConversations = null;
 let unsubscribeMessages = null;
-
 let conversaIndisponivel = false;
+let bloqueioCache = new Map();
+let numeroRenderConversas = 0;
+let numeroPesquisa = 0;
 
-// AVATAR NEUTRO
-const avatarNeutro = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-    <rect width="100" height="100" rx="50" fill="#292d36"/>
-    <circle cx="50" cy="36" r="18" fill="#ffffff"/>
-    <path d="M16 91c2-22 16-34 34-34s32 12 34 34" fill="#ffffff"/>
-</svg>
-`)}`;
-
-// IMAGEM SEGURA
 function imagemSegura(url) {
-    if (typeof url !== "string") return "";
+    if (typeof url !== "string" || !url.trim()) return "";
 
     try {
         const parsed = new URL(url);
@@ -101,50 +84,122 @@ function imagemSegura(url) {
     }
 }
 
-function nomeDoJogador(data) {
+function nomeDoJogador(data = {}) {
     return data.displayName || data.name || "Jogador";
 }
 
-function fotoDoJogador(data) {
+function fotoDoJogador(data = {}) {
     return imagemSegura(data.photoURL || "");
 }
 
-function criarAvatar(url, nome) {
-    const img = document.createElement("img");
+// Avatar padrão usa a inicial.
+// A silhueta branca é reservada a bloqueios confirmados.
+function criarAvatarData(nome = "Jogador", bloqueado = false) {
+    let desenho;
 
-    img.alt = `Foto de ${nome}`;
-    img.src = fotoDoJogador({ photoURL: url }) ||
-        "assets/avatar-padrao.png";
+    if (bloqueado) {
+        desenho = `
+            <circle cx="50" cy="35" r="18" fill="#fff"/>
+            <path d="M15 91c2-22 16-34 35-34s33 12 35 34" fill="#fff"/>
+        `;
+    } else {
+        const inicial = String(nome || "J")
+            .trim()
+            .charAt(0)
+            .toLocaleUpperCase("pt-BR") || "J";
+
+        desenho = `<text x="50" y="63" text-anchor="middle" font-family="Arial,sans-serif" font-size="43" font-weight="700" fill="#fff">${inicial.replace(/[&<>"']/g, "")}</text>`;
+    }
+
+    const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+            <rect width="100" height="100" rx="50" fill="${bloqueado ? "#292d36" : AVATAR_PADRAO_FUNDO}"/>
+            ${desenho}
+        </svg>
+    `;
+
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function configurarImagem(img, url, nome, bloqueado = false) {
+    img.alt = bloqueado ? "Usuário bloqueado" : `Foto de ${nome}`;
+
+    img.src = bloqueado
+        ? criarAvatarData(nome, true)
+        : (imagemSegura(url) || criarAvatarData(nome, false));
 
     img.onerror = () => {
-        img.src = avatarNeutro;
-        img.alt = "Avatar neutro";
+        img.onerror = null;
+        img.src = criarAvatarData(nome, bloqueado);
     };
+}
 
+function criarAvatar(url, nome, bloqueado = false) {
+    const img = document.createElement("img");
+    configurarImagem(img, url, nome, bloqueado);
     return img;
 }
 
-function mostrarConversaIndisponivel() {
+function erroDePermissao(error) {
+    return error?.code === "permission-denied" ||
+        error?.code === "unauthenticated";
+}
+
+async function usuarioBloqueado(uid, atualizar = false) {
+    if (!currentUser || !uid) return false;
+
+    if (!atualizar && bloqueioCache.has(uid)) {
+        return bloqueioCache.get(uid);
+    }
+
+    try {
+        const referencia = doc(
+            db,
+            "users",
+            currentUser.uid,
+            "blocked",
+            uid
+        );
+
+        const resultado = await getDoc(referencia);
+        const bloqueado = resultado.exists();
+
+        bloqueioCache.set(uid, bloqueado);
+
+        return bloqueado;
+    } catch (error) {
+        console.error("Não foi possível verificar o bloqueio:", error);
+        return false;
+    }
+}
+
+function mostrarConversaIndisponivel(bloqueado = false) {
     conversaIndisponivel = true;
 
     blockedNotice.hidden = false;
     messageForm.classList.add("blocked");
-
     messageInput.disabled = true;
     sendMessageBtn.disabled = true;
 
-    chatAvatar.src = avatarNeutro;
-    chatAvatar.alt = "Avatar neutro";
+    if (activePlayer) {
+        configurarImagem(
+            chatAvatar,
+            activePlayer.photoURL,
+            activePlayer.name,
+            bloqueado
+        );
+    }
 
     messagesList.replaceChildren();
 
     const aviso = document.createElement("p");
     aviso.className = "empty-state";
-    aviso.textContent =
-        "As mensagens desta conversa não estão disponíveis.";
+
+    aviso.textContent = bloqueado
+        ? "Você bloqueou este jogador. Desbloqueie-o para voltar a conversar."
+        : "As mensagens desta conversa não estão disponíveis no momento.";
 
     messagesList.appendChild(aviso);
-
     messageStatus.textContent = "";
 }
 
@@ -153,56 +208,48 @@ function liberarConversa() {
 
     blockedNotice.hidden = true;
     messageForm.classList.remove("blocked");
-
     messageInput.disabled = false;
     sendMessageBtn.disabled = false;
 
     if (activePlayer) {
-        chatAvatar.src = activePlayer.photoURL ||
-            "assets/avatar-padrao.png";
-
-        chatAvatar.alt = `Foto de ${activePlayer.name}`;
-
-        chatAvatar.onerror = () => {
-            chatAvatar.src = avatarNeutro;
-            chatAvatar.alt = "Avatar neutro";
-        };
+        configurarImagem(
+            chatAvatar,
+            activePlayer.photoURL,
+            activePlayer.name,
+            false
+        );
     }
 }
 
-function erroDePermissao(error) {
-    return error?.code === "permission-denied" ||
-        error?.code === "unauthenticated";
-}
-
-// CARREGAR DADOS DO USUÁRIO
 async function carregarDadosDoUsuario() {
-    const userRef = doc(db, "users", currentUser.uid);
-    const userSnap = await getDoc(userRef);
+    const userSnap = await getDoc(
+        doc(db, "users", currentUser.uid)
+    );
 
-    if (userSnap.exists()) {
-        const data = userSnap.data();
-
-        currentUserName = nomeDoJogador(data);
-        currentUserPhoto = fotoDoJogador(data);
+    if (!userSnap.exists()) {
+        throw new Error("Perfil do usuário não encontrado.");
     }
+
+    const data = userSnap.data();
+
+    currentUserName = nomeDoJogador(data);
+    currentUserPhoto = fotoDoJogador(data);
 }
 
-// CARREGAR JOGADORES PÚBLICOS
 async function carregarJogadores() {
     const snapshot = await getDocs(collection(db, "publicUsers"));
 
     publicPlayers = snapshot.docs
-        .filter(player => player.id !== currentUser.uid)
-        .map(player => ({
-            uid: player.id,
-            ...player.data()
+        .filter(item => item.id !== currentUser.uid)
+        .map(item => ({
+            uid: item.id,
+            ...item.data()
         }));
 }
 
-// PESQUISAR JOGADORES
-function pesquisarJogadores() {
-    const termo = userSearch.value.trim().toLowerCase();
+async function pesquisarJogadores() {
+    const pesquisaAtual = ++numeroPesquisa;
+    const termo = userSearch.value.trim().toLocaleLowerCase("pt-BR");
 
     searchResults.replaceChildren();
 
@@ -211,30 +258,53 @@ function pesquisarJogadores() {
         return;
     }
 
-    const encontrados = publicPlayers
-        .filter(player => {
-            const nome = nomeDoJogador(player).toLowerCase();
-            return nome.includes(termo);
-        })
-        .slice(0, 10);
-
     searchResults.classList.add("visible");
+
+    const encontrados = publicPlayers
+        .filter(player =>
+            nomeDoJogador(player)
+                .toLocaleLowerCase("pt-BR")
+                .includes(termo)
+        )
+        .slice(0, 10);
 
     if (!encontrados.length) {
         const mensagem = document.createElement("p");
         mensagem.className = "empty-state";
         mensagem.textContent = "Nenhum jogador encontrado.";
+
         searchResults.appendChild(mensagem);
         return;
     }
 
-    encontrados.forEach(player => {
+    const resultados = await Promise.all(
+        encontrados.map(async player => ({
+            player,
+            bloqueado: await usuarioBloqueado(player.uid)
+        }))
+    );
+
+    if (
+        pesquisaAtual !== numeroPesquisa ||
+        userSearch.value.trim().toLocaleLowerCase("pt-BR") !== termo
+    ) {
+        return;
+    }
+
+    searchResults.replaceChildren();
+
+    resultados.forEach(({ player, bloqueado }) => {
         const button = document.createElement("button");
+
         button.type = "button";
         button.className = "search-user";
 
         button.appendChild(
-            criarAvatar(player.photoURL, nomeDoJogador(player))
+            criarAvatar(
+                player.photoURL,
+                nomeDoJogador(player),
+                bloqueado
+            )
         );
 
         const info = document.createElement("span");
@@ -248,30 +318,38 @@ function pesquisarJogadores() {
         info.append(nome, plataforma);
         button.appendChild(info);
 
-        button.addEventListener("click", () => {
-            iniciarConversa(player);
-        });
+        button.addEventListener("click", () => iniciarConversa(player));
 
         searchResults.appendChild(button);
     });
 }
 
-// ID ÚNICO DA CONVERSA
 function criarIdConversa(uid1, uid2) {
     return [uid1, uid2].sort().join("__");
 }
 
-// INICIAR OU ABRIR CONVERSA
 async function iniciarConversa(player) {
-    if (!currentUser || !player?.uid) return;
-    if (player.uid === currentUser.uid) return;
+    if (!currentUser || !player?.uid || player.uid === currentUser.uid) {
+        return;
+    }
+
+    if (await usuarioBloqueado(player.uid, true)) {
+        messageStatus.textContent =
+            "Você bloqueou este jogador. Desbloqueie-o para iniciar uma conversa.";
+
+        return;
+    }
 
     const conversationId = criarIdConversa(
         currentUser.uid,
         player.uid
     );
 
-    const conversationRef = doc(db, "conversations", conversationId);
+    const conversationRef = doc(
+        db,
+        "conversations",
+        conversationId
+    );
 
     const members = [
         currentUser.uid,
@@ -290,8 +368,7 @@ async function iniciarConversa(player) {
 
     try {
         await runTransaction(db, async transaction => {
-            const conversationSnap =
-                await transaction.get(conversationRef);
+            const conversationSnap = await transaction.get(conversationRef);
 
             if (!conversationSnap.exists()) {
                 transaction.set(conversationRef, {
@@ -310,24 +387,29 @@ async function iniciarConversa(player) {
         userSearch.value = "";
         searchResults.classList.remove("visible");
 
-        abrirConversa({
-            id: conversationId,
-            members,
-            memberNames,
-            memberPhotos
-        }, player);
+        const conversationSnap = await getDoc(conversationRef);
 
+        if (!conversationSnap.exists()) {
+            throw new Error("A conversa não foi criada.");
+        }
+
+        abrirConversa(
+            {
+                id: conversationId,
+                ...conversationSnap.data()
+            },
+            player
+        );
     } catch (error) {
         console.error("Erro ao iniciar conversa:", error);
 
         messageStatus.textContent = erroDePermissao(error)
-            ? "Esta conversa não está disponível."
+            ? "Esta conversa não está disponível. Verifique se algum dos jogadores bloqueou o outro."
             : "Não foi possível iniciar a conversa. Tente novamente.";
     }
 }
 
-// ABRIR CONVERSA
-function abrirConversa(conversation, player = null) {
+async function abrirConversa(conversation, player = null) {
     if (unsubscribeMessages) {
         unsubscribeMessages();
         unsubscribeMessages = null;
@@ -335,9 +417,11 @@ function abrirConversa(conversation, player = null) {
 
     activeConversationId = conversation.id;
 
-    const otherUid = conversation.members.find(
+    const otherUid = conversation.members?.find(
         uid => uid !== currentUser.uid
     );
+
+    if (!otherUid) return;
 
     const otherPlayer = player ||
         publicPlayers.find(item => item.uid === otherUid);
@@ -351,31 +435,66 @@ function abrirConversa(conversation, player = null) {
     activePlayer = {
         uid: otherUid,
         name: nome,
-        photoURL: foto
+        photoURL: imagemSegura(foto)
     };
 
     chatName.textContent = nome;
-    chatAvatar.src = foto || "assets/avatar-padrao.png";
-    chatAvatar.alt = `Foto de ${nome}`;
+    chatName.classList.add("profile-link");
+    chatName.title = "Abrir perfil do jogador";
+    chatName.setAttribute("role", "link");
+    chatName.tabIndex = 0;
 
-    chatAvatar.onerror = () => {
-        chatAvatar.src = avatarNeutro;
-        chatAvatar.alt = "Avatar neutro";
+    chatAvatar.classList.add("profile-link");
+    chatAvatar.title = "Abrir perfil do jogador";
+    chatAvatar.style.cursor = "pointer";
+
+    const abrirPerfil = () => {
+        if (!activePlayer?.uid) return;
+
+        window.location.href =
+            `perfil-publico.html?uid=${encodeURIComponent(activePlayer.uid)}`;
     };
+
+    chatName.onclick = abrirPerfil;
+
+    chatName.onkeydown = event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            abrirPerfil();
+        }
+    };
+
+    chatAvatar.onclick = abrirPerfil;
+
+    configurarImagem(
+        chatAvatar,
+        activePlayer.photoURL,
+        nome,
+        false
+    );
 
     chatEmpty.hidden = true;
     chatActive.hidden = false;
-
     chatContainer.classList.add("mobile-chat-open");
 
     messageStatus.textContent = "";
+    messagesList.replaceChildren();
+
+    const bloqueado = await usuarioBloqueado(otherUid, true);
+
+    if (activeConversationId !== conversation.id) return;
+
+    if (bloqueado) {
+        mostrarConversaIndisponivel(true);
+        renderizarConversas();
+        return;
+    }
 
     liberarConversa();
     carregarMensagens(conversation.id);
     renderizarConversas();
 }
 
-// FORMATO DE HORÁRIO
 function formatarHorario(timestamp) {
     if (!timestamp?.toDate) return "";
 
@@ -385,40 +504,17 @@ function formatarHorario(timestamp) {
     });
 }
 
-// VERIFICAR SE AINDA PODE EDITAR
 function podeEditarMensagem(message) {
-    if (message.senderId !== currentUser.uid) return false;
-    if (message.deleted) return false;
+    if (message.senderId !== currentUser.uid || message.deleted) {
+        return false;
+    }
+
     if (!message.createdAt?.toDate) return false;
 
-    const enviadoEm = message.createdAt.toDate().getTime();
-
-    return Date.now() - enviadoEm <= TEMPO_EDICAO;
+    return Date.now() - message.createdAt.toDate().getTime()
+        <= TEMPO_EDICAO;
 }
 
-// ATUALIZAR PRÉVIA DA CONVERSA
-async function atualizarUltimaMensagem(messageId, novoTexto) {
-    const conversationRef = doc(
-        db,
-        "conversations",
-        activeConversationId
-    );
-
-    const conversationSnap = await getDoc(conversationRef);
-
-    if (!conversationSnap.exists()) return;
-
-    const conversation = conversationSnap.data();
-
-    if (conversation.lastMessageId !== messageId) return;
-
-    await updateDoc(conversationRef, {
-        lastMessage: novoTexto,
-        lastMessageAt: serverTimestamp()
-    });
-}
-
-// CRIAR BOTÃO DE AÇÃO
 function criarBotaoAcao(texto, classe, callback) {
     const button = document.createElement("button");
 
@@ -431,11 +527,11 @@ function criarBotaoAcao(texto, classe, callback) {
     return button;
 }
 
-// EDITAR MENSAGEM
 async function editarMensagem(messageId, message) {
     if (!podeEditarMensagem(message)) {
         messageStatus.textContent =
             "O prazo de 15 minutos para editar esta mensagem terminou.";
+
         return;
     }
 
@@ -449,14 +545,14 @@ async function editarMensagem(messageId, message) {
     const texto = novoTexto.trim();
 
     if (!texto) {
-        messageStatus.textContent =
-            "A mensagem não pode ficar vazia.";
+        messageStatus.textContent = "A mensagem não pode ficar vazia.";
         return;
     }
 
     if (texto.length > 2000) {
         messageStatus.textContent =
             "A mensagem ultrapassou o limite de 2000 caracteres.";
+
         return;
     }
 
@@ -471,25 +567,24 @@ async function editarMensagem(messageId, message) {
             messageId
         );
 
-        const atualizacao = {
-            text: texto,
-            editedAt: serverTimestamp()
-        };
-
-        // Guarda o conteúdo anterior na primeira edição.
-        if (!message.originalText) {
-            atualizacao.originalText = message.text;
-        }
-
-        const batch = writeBatch(db);
-
-        batch.update(messageRef, atualizacao);
-
         const conversationRef = doc(
             db,
             "conversations",
             activeConversationId
         );
+
+        const batch = writeBatch(db);
+
+        const atualizacao = {
+            text: texto,
+            editedAt: serverTimestamp()
+        };
+
+        if (!Object.prototype.hasOwnProperty.call(message, "originalText")) {
+            atualizacao.originalText = message.text;
+        }
+
+        batch.update(messageRef, atualizacao);
 
         const conversationSnap = await getDoc(conversationRef);
 
@@ -506,26 +601,25 @@ async function editarMensagem(messageId, message) {
         await batch.commit();
 
         messageStatus.textContent = "Mensagem editada.";
-
     } catch (error) {
         console.error("Erro ao editar mensagem:", error);
 
         messageStatus.textContent = erroDePermissao(error)
-            ? "Não foi possível editar. Verifique se o prazo terminou ou se a conversa está indisponível."
-            : "Não foi possível editar a mensagem.";
+            ? "Não foi possível editar. Confira o prazo de 15 minutos e as regras do Firestore."
+            : "Não foi possível editar a mensagem. Tente novamente.";
     }
 }
 
-// EXCLUIR MENSAGEM
 async function excluirMensagem(messageId, message) {
-    if (message.senderId !== currentUser.uid) return;
-    if (message.deleted) return;
+    if (message.senderId !== currentUser.uid || message.deleted) {
+        return;
+    }
 
-    const confirmar = confirm(
+    if (!confirm(
         "Deseja excluir esta mensagem? Ela deixará de aparecer normalmente na conversa."
-    );
-
-    if (!confirmar) return;
+    )) {
+        return;
+    }
 
     try {
         const messageRef = doc(
@@ -536,18 +630,18 @@ async function excluirMensagem(messageId, message) {
             messageId
         );
 
+        const conversationRef = doc(
+            db,
+            "conversations",
+            activeConversationId
+        );
+
         const batch = writeBatch(db);
 
         batch.update(messageRef, {
             deleted: true,
             deletedAt: serverTimestamp()
         });
-
-        const conversationRef = doc(
-            db,
-            "conversations",
-            activeConversationId
-        );
 
         const conversationSnap = await getDoc(conversationRef);
 
@@ -564,17 +658,15 @@ async function excluirMensagem(messageId, message) {
         await batch.commit();
 
         messageStatus.textContent = "Mensagem excluída.";
-
     } catch (error) {
         console.error("Erro ao excluir mensagem:", error);
 
         messageStatus.textContent = erroDePermissao(error)
-            ? "Não foi possível excluir. A conversa pode estar indisponível."
-            : "Não foi possível excluir a mensagem.";
+            ? "Não foi possível excluir. Confira as regras do Firestore ou se a conversa está disponível."
+            : "Não foi possível excluir a mensagem. Tente novamente.";
     }
 }
 
-// RENDERIZAR MENSAGEM
 function renderizarMensagem(messageDoc) {
     const message = messageDoc.data();
     const messageId = messageDoc.id;
@@ -598,6 +690,7 @@ function renderizarMensagem(messageDoc) {
         time.textContent = formatarHorario(message.createdAt);
 
         bubble.append(texto, time);
+
         return bubble;
     }
 
@@ -645,7 +738,6 @@ function renderizarMensagem(messageDoc) {
     return bubble;
 }
 
-// CARREGAR MENSAGENS EM TEMPO REAL
 function carregarMensagens(conversationId) {
     if (unsubscribeMessages) {
         unsubscribeMessages();
@@ -676,8 +768,7 @@ function carregarMensagens(conversationId) {
             if (snapshot.empty) {
                 const empty = document.createElement("p");
                 empty.className = "empty-state";
-                empty.textContent =
-                    "Esta conversa ainda não tem mensagens.";
+                empty.textContent = "Esta conversa ainda não tem mensagens.";
 
                 messagesList.appendChild(empty);
                 return;
@@ -697,30 +788,35 @@ function carregarMensagens(conversationId) {
             if (activeConversationId !== conversationId) return;
 
             if (erroDePermissao(error)) {
-                mostrarConversaIndisponivel();
-                return;
+                // Não consultamos a lista privada de bloqueios do outro usuário.
+                mostrarConversaIndisponivel(false);
+            } else {
+                messageStatus.textContent =
+                    "Não foi possível carregar as mensagens.";
             }
-
-            messageStatus.textContent =
-                "Não foi possível carregar as mensagens.";
         }
     );
 }
 
-// ENVIAR MENSAGEM
 messageForm.addEventListener("submit", async event => {
     event.preventDefault();
 
-    if (!currentUser || !activeConversationId) return;
-    if (conversaIndisponivel) return;
+    if (
+        !currentUser ||
+        !activeConversationId ||
+        conversaIndisponivel
+    ) {
+        return;
+    }
 
-    const text = messageInput.value.trim();
+    const texto = messageInput.value.trim();
 
-    if (!text) return;
+    if (!texto) return;
 
-    if (text.length > 2000) {
+    if (texto.length > 2000) {
         messageStatus.textContent =
             "A mensagem ultrapassou o limite permitido.";
+
         return;
     }
 
@@ -746,13 +842,13 @@ messageForm.addEventListener("submit", async event => {
         const batch = writeBatch(db);
 
         batch.set(messageRef, {
-            text,
+            text: texto,
             senderId: currentUser.uid,
             createdAt: serverTimestamp()
         });
 
         batch.update(conversationRef, {
-            lastMessage: text,
+            lastMessage: texto,
             lastSenderId: currentUser.uid,
             lastMessageId: messageRef.id,
             lastMessageAt: serverTimestamp()
@@ -762,28 +858,23 @@ messageForm.addEventListener("submit", async event => {
 
         messageInput.value = "";
         messageInput.focus();
-
     } catch (error) {
         console.error("Erro ao enviar mensagem:", error);
 
         if (erroDePermissao(error)) {
-            mostrarConversaIndisponivel();
+            mostrarConversaIndisponivel(false);
         } else {
             messageStatus.textContent =
                 "Não foi possível enviar a mensagem. Tente novamente.";
         }
-
     } finally {
         sendMessageBtn.disabled = conversaIndisponivel;
     }
 });
 
-// CARREGAR CONVERSAS EM TEMPO REAL
 function carregarConversas() {
-    const conversationsRef = collection(db, "conversations");
-
     const conversationsQuery = query(
-        conversationsRef,
+        collection(db, "conversations"),
         where("members", "array-contains", currentUser.uid)
     );
 
@@ -796,10 +887,10 @@ function carregarConversas() {
             }));
 
             conversations.sort((a, b) => {
-                const dateA = a.lastMessageAt?.toMillis?.() || 0;
-                const dateB = b.lastMessageAt?.toMillis?.() || 0;
+                const dataA = a.lastMessageAt?.toMillis?.() || 0;
+                const dataB = b.lastMessageAt?.toMillis?.() || 0;
 
-                return dateB - dateA;
+                return dataB - dataA;
             });
 
             renderizarConversas();
@@ -807,14 +898,16 @@ function carregarConversas() {
         error => {
             console.error("Erro ao carregar conversas:", error);
 
-            conversationList.textContent =
-                "Não foi possível carregar as conversas.";
+            conversationList.textContent = erroDePermissao(error)
+                ? "Não foi possível acessar suas conversas. Confira as regras do Firestore."
+                : "Não foi possível carregar as conversas.";
         }
     );
 }
 
-// RENDERIZAR LISTA DE CONVERSAS
-function renderizarConversas() {
+async function renderizarConversas() {
+    const renderId = ++numeroRenderConversas;
+
     conversationList.replaceChildren();
 
     if (!conversations.length) {
@@ -828,22 +921,46 @@ function renderizarConversas() {
         return;
     }
 
-    conversations.forEach(conversation => {
-        const otherUid = conversation.members.find(
-            uid => uid !== currentUser.uid
-        );
+    const itens = await Promise.all(
+        conversations.map(async conversation => {
+            const otherUid = conversation.members?.find(
+                uid => uid !== currentUser.uid
+            );
 
-        const player = publicPlayers.find(
-            item => item.uid === otherUid
-        );
+            const player = publicPlayers.find(
+                item => item.uid === otherUid
+            );
 
-        const name = conversation.memberNames?.[otherUid] ||
-            (player ? nomeDoJogador(player) : "Jogador");
+            const name = conversation.memberNames?.[otherUid] ||
+                (player ? nomeDoJogador(player) : "Jogador");
 
-        const photo = conversation.memberPhotos?.[otherUid] ||
-            (player ? fotoDoJogador(player) : "");
+            const photo = conversation.memberPhotos?.[otherUid] ||
+                (player ? fotoDoJogador(player) : "");
 
+            return {
+                conversation,
+                player,
+                otherUid,
+                name,
+                photo,
+                bloqueado: await usuarioBloqueado(otherUid)
+            };
+        })
+    );
+
+    if (renderId !== numeroRenderConversas) return;
+
+    conversationList.replaceChildren();
+
+    itens.forEach(({
+        conversation,
+        player,
+        name,
+        photo,
+        bloqueado
+    }) => {
         const button = document.createElement("button");
+
         button.type = "button";
         button.className = "conversation-item";
 
@@ -851,7 +968,9 @@ function renderizarConversas() {
             button.classList.add("selected");
         }
 
-        button.appendChild(criarAvatar(photo, name));
+        button.appendChild(
+            criarAvatar(photo, name, bloqueado)
+        );
 
         const info = document.createElement("div");
         info.className = "conversation-info";
@@ -861,26 +980,29 @@ function renderizarConversas() {
 
         const preview = document.createElement("p");
 
-        const prefix = conversation.lastSenderId === currentUser.uid
-            ? "Você: "
-            : "";
+        if (bloqueado) {
+            preview.textContent = "Conversa indisponível";
+        } else {
+            const prefix = conversation.lastSenderId === currentUser.uid
+                ? "Você: "
+                : "";
 
-        preview.textContent = prefix + (
-            conversation.lastMessage || "Comece uma conversa"
-        );
+            preview.textContent =
+                prefix + (conversation.lastMessage || "Comece uma conversa");
+        }
 
         info.append(title, preview);
         button.appendChild(info);
 
-        button.addEventListener("click", () => {
-            abrirConversa(conversation, player);
-        });
+        button.addEventListener(
+            "click",
+            () => abrirConversa(conversation, player)
+        );
 
         conversationList.appendChild(button);
     });
 }
 
-// PESQUISA
 userSearch.addEventListener("input", pesquisarJogadores);
 
 document.addEventListener("click", event => {
@@ -889,15 +1011,13 @@ document.addEventListener("click", event => {
     }
 });
 
-// VOLTAR PARA A LISTA NO CELULAR
 backToConversations.addEventListener("click", () => {
     chatContainer.classList.remove("mobile-chat-open");
 });
 
-// AUTENTICAÇÃO
 onAuthStateChanged(auth, async user => {
     if (!user) {
-        window.location.href = "index.html";
+        window.location.replace("index.html");
         return;
     }
 
@@ -906,18 +1026,15 @@ onAuthStateChanged(auth, async user => {
     try {
         await carregarDadosDoUsuario();
         await carregarJogadores();
-
         carregarConversas();
-
     } catch (error) {
         console.error("Erro ao inicializar mensagens:", error);
 
         conversationList.textContent =
-            "Erro ao carregar. Verifique sua conexão e as permissões.";
+            "Erro ao carregar. Verifique sua conexão e as permissões do Firebase.";
     }
 });
 
-// LIMPEZA DOS OUVINTES
 window.addEventListener("beforeunload", () => {
     if (unsubscribeConversations) {
         unsubscribeConversations();
