@@ -128,8 +128,16 @@ service cloud.firestore {
     match /conversations/{conversationId} {
 
       allow get: if signedIn()
-        && resource.data.members is list
-        && request.auth.uid in resource.data.members;
+        && (
+          !exists(
+            /databases/$(database)/documents/conversations/$(conversationId)
+          )
+          ||
+          (
+            resource.data.members is list
+            && request.auth.uid in resource.data.members
+          )
+        );
 
       allow list: if signedIn()
         && resource.data.members is list
@@ -225,32 +233,35 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 2000
           && request.resource.data.createdAt == request.time;
 
+        // EDIÇÃO E EXCLUSÃO DE MENSAGENS
         allow update: if isConversationMember(conversationId)
           && !conversationHasBlock(conversationId)
           && resource.data.senderId == request.auth.uid
-          && resource.data.deleted != true
+          && resource.data.createdAt is timestamp
           && request.resource.data.senderId == resource.data.senderId
           && request.resource.data.createdAt == resource.data.createdAt
           && (
+            // EDITAR: somente dentro de 15 minutos
             (
-              request.time < resource.data.createdAt + duration.value(15, 'm')
+              resource.data.deleted != true
+              && request.time <= resource.data.createdAt + duration.value(15, 'm')
               && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['text', 'originalText', 'editedAt'])
+                .hasOnly(['text', 'edited', 'editedAt'])
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasAll(['text', 'editedAt'])
               && request.resource.data.text is string
               && request.resource.data.text.size() > 0
               && request.resource.data.text.size() <= 2000
+              && request.resource.data.edited == true
               && request.resource.data.editedAt == request.time
-              && (
-                resource.data.keys().hasAny(['originalText'])
-                  ? request.resource.data.originalText == resource.data.originalText
-                  : request.resource.data.originalText == resource.data.text
-              )
             )
+
             ||
+
+            // EXCLUIR: somente a própria mensagem
             (
-              request.resource.data.diff(resource.data).affectedKeys()
+              resource.data.deleted != true
+              && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['deleted', 'deletedAt'])
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasAll(['deleted', 'deletedAt'])
@@ -259,6 +270,7 @@ service cloud.firestore {
             )
           );
 
+        // Exclusão física não permitida
         allow delete: if false;
       }
     }

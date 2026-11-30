@@ -1,3 +1,4 @@
+
 import {
     initializeApp,
     getApps,
@@ -397,13 +398,25 @@ async function iniciarConversa(player) {
             throw new Error("A conversa não foi criada.");
         }
 
-        abrirConversa(
-            {
-                id: conversationId,
-                ...conversationSnap.data()
-            },
-            player
+        const novaConversa = {
+            id: conversationId,
+            ...conversationSnap.data()
+        };
+
+        const indice = conversations.findIndex(
+            item => item.id === conversationId
         );
+
+        if (indice >= 0) {
+            conversations[indice] = novaConversa;
+        } else {
+            conversations.push(novaConversa);
+        }
+
+        await renderizarConversas();
+
+        abrirConversa(novaConversa, player);
+
     } catch (error) {
         console.error("Erro ao iniciar conversa:", error);
 
@@ -614,8 +627,12 @@ async function editarMensagem(messageId, message) {
     }
 }
 
+
 async function excluirMensagem(messageId, message) {
-    if (message.senderId !== currentUser.uid || message.deleted) {
+    if (
+        message.senderId !== currentUser.uid ||
+        message.deleted
+    ) {
         return;
     }
 
@@ -634,42 +651,49 @@ async function excluirMensagem(messageId, message) {
             messageId
         );
 
-        const conversationRef = doc(
-            db,
-            "conversations",
-            activeConversationId
-        );
-
-        const batch = writeBatch(db);
-
-        batch.update(messageRef, {
+        // Exclusão lógica da mensagem.
+        await updateDoc(messageRef, {
             deleted: true,
             deletedAt: serverTimestamp()
         });
 
-        const conversationSnap = await getDoc(conversationRef);
+        messageStatus.textContent = "Mensagem excluída.";
 
-        if (
-            conversationSnap.exists() &&
-            conversationSnap.data().lastMessageId === messageId
-        ) {
-            batch.update(conversationRef, {
-                lastMessage: MENSAGEM_EXCLUIDA,
-                lastMessageAt: serverTimestamp()
-            });
+        // Atualiza a prévia separadamente.
+        try {
+            const conversationRef = doc(
+                db,
+                "conversations",
+                activeConversationId
+            );
+
+            const conversationSnap = await getDoc(conversationRef);
+
+            if (
+                conversationSnap.exists() &&
+                conversationSnap.data().lastMessageId === messageId
+            ) {
+                await updateDoc(conversationRef, {
+                    lastMessage: MENSAGEM_EXCLUIDA,
+                    lastMessageAt: serverTimestamp()
+                });
+            }
+        } catch (previewError) {
+            console.warn(
+                "A mensagem foi excluída, mas a prévia não foi atualizada:",
+                previewError
+            );
         }
 
-        await batch.commit();
-
-        messageStatus.textContent = "Mensagem excluída.";
     } catch (error) {
         console.error("Erro ao excluir mensagem:", error);
 
         messageStatus.textContent = erroDePermissao(error)
-            ? "Não foi possível excluir. Confira as regras do Firestore ou se a conversa está disponível."
+            ? "Não foi possível excluir. Verifique as regras do Firestore."
             : "Não foi possível excluir a mensagem. Tente novamente.";
     }
 }
+
 
 function renderizarMensagem(messageDoc) {
     const message = messageDoc.data();
@@ -876,52 +900,90 @@ messageForm.addEventListener("submit", async event => {
     }
 });
 
-function carregarConversas() {
-    const conversationsQuery = query(
-        collection(db, "conversations"),
-        where("members", "array-contains", currentUser.uid)
-    );
+// CARREGAR CONVERSAS INDIVIDUALMENTE
 
-    unsubscribeConversations = onSnapshot(
-        conversationsQuery,
-        snapshot => {
-            conversations = snapshot.docs.map(item => ({
-                id: item.id,
-                ...item.data()
-            }));
-
-            conversations.sort((a, b) => {
-                const dataA = a.lastMessageAt?.toMillis?.() || 0;
-                const dataB = b.lastMessageAt?.toMillis?.() || 0;
-
-                return dataB - dataA;
-            });
-
-            renderizarConversas();
-        },
-        error => {
-            console.error("Erro ao carregar conversas:", error);
-
-            conversationList.textContent = erroDePermissao(error)
-                ? "Não foi possível acessar suas conversas. Confira as regras do Firestore."
-                : "Não foi possível carregar as conversas.";
-        }
-    );
-}
-
-        inicializarChamadas({
-            auth,
-            db,
-             getConversaAtiva: () => {
-                 if (!activeConversationId || !activePlayer) return null;
-
-        return {
-            id: activeConversationId,
-            participantId: activePlayer.uid,
-            participantName: activePlayer.name
-        };
+async function editarMensagem(messageId, message) {
+    if (!podeEditarMensagem(message)) {
+        messageStatus.textContent =
+            "O prazo de 15 minutos para editar esta mensagem terminou.";
+        return;
     }
-});
+
+    const novoTexto = prompt(
+        "Edite sua mensagem:",
+        message.text || ""
+    );
+
+    if (novoTexto === null) return;
+
+    const texto = novoTexto.trim();
+
+    if (!texto) {
+        messageStatus.textContent =
+            "A mensagem não pode ficar vazia.";
+        return;
+    }
+
+    if (texto.length > 2000) {
+        messageStatus.textContent =
+            "A mensagem ultrapassou o limite de 2000 caracteres.";
+        return;
+    }
+
+    if (texto === message.text) return;
+
+    try {
+        const messageRef = doc(
+            db,
+            "conversations",
+            activeConversationId,
+            "messages",
+            messageId
+        );
+
+        // Atualiza primeiro a mensagem.
+        await updateDoc(messageRef, {
+            text: texto,
+            edited: true,
+            editedAt: serverTimestamp()
+        });
+
+        messageStatus.textContent = "Mensagem editada.";
+
+        // Atualiza a prévia da conversa separadamente.
+        try {
+            const conversationRef = doc(
+                db,
+                "conversations",
+                activeConversationId
+            );
+
+            const conversationSnap = await getDoc(conversationRef);
+
+            if (
+                conversationSnap.exists() &&
+                conversationSnap.data().lastMessageId === messageId
+            ) {
+                await updateDoc(conversationRef, {
+                    lastMessage: texto,
+                    lastMessageAt: serverTimestamp()
+                });
+            }
+        } catch (previewError) {
+            console.warn(
+                "A mensagem foi editada, mas a prévia não foi atualizada:",
+                previewError
+            );
+        }
+
+    } catch (error) {
+        console.error("Erro ao editar mensagem:", error);
+
+        messageStatus.textContent = erroDePermissao(error)
+            ? "Não foi possível editar. Verifique se o prazo de 15 minutos terminou ou se as regras do Firestore foram publicadas."
+            : "Não foi possível editar a mensagem. Tente novamente.";
+    }
+}
 
 async function renderizarConversas() {
     const renderId = ++numeroRenderConversas;
@@ -1044,7 +1106,7 @@ onAuthStateChanged(auth, async user => {
     try {
         await carregarDadosDoUsuario();
         await carregarJogadores();
-        carregarConversas();
+        await carregarConversas();
     } catch (error) {
         console.error("Erro ao inicializar mensagens:", error);
 

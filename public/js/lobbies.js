@@ -16,6 +16,8 @@ import {
     doc,
     getDoc,
     getDocs,
+    query,
+    where,
     addDoc,
     serverTimestamp,
     runTransaction
@@ -441,8 +443,46 @@ function abrirSala(lobbyId) {
    MODAL DE CRIAÇÃO
 ========================================= */
 
-function abrirModal() {
+async function buscarLobbyAtivoDoUsuario() {
+    if (!usuarioAtual) return null;
+
+    const consulta = query(
+        collection(db, "lobbies"),
+        where("ownerUid", "==", usuarioAtual.uid)
+    );
+
+    const resultado = await getDocs(consulta);
+    const lobbyAtivo = resultado.docs.find(documento => {
+        const dados = documento.data();
+        return dados.ownerUid === usuarioAtual.uid;
+    });
+
+    return lobbyAtivo
+        ? { id: lobbyAtivo.id, ...lobbyAtivo.data() }
+        : null;
+}
+
+async function abrirModal() {
     if (!createModal) return;
+
+    if (!usuarioAtual) {
+        mostrarToast("Faça login para criar um lobby.");
+        return;
+    }
+
+    try {
+        const lobbyExistente = await buscarLobbyAtivoDoUsuario();
+
+        if (lobbyExistente) {
+            mostrarToast("Você já tem um lobby criado. Encerre-o antes de criar outro.");
+            abrirSala(lobbyExistente.id);
+            return;
+        }
+    } catch (error) {
+        console.error("Erro ao verificar lobby existente:", error);
+        mostrarToast("Não foi possível verificar se você já tem um lobby. Tente novamente.");
+        return;
+    }
 
     createModal.hidden = false;
     document.body.style.overflow = "hidden";
@@ -522,6 +562,17 @@ createLobbyForm?.addEventListener("submit", async event => {
     createLobbyMessage.textContent = "";
 
     try {
+        // Confere novamente no Firestore para impedir uma segunda criação.
+        const lobbyExistente = await buscarLobbyAtivoDoUsuario();
+
+        if (lobbyExistente) {
+            createLobbyMessage.textContent =
+                "Você já tem um lobby criado. Encerre-o antes de criar outro.";
+            mostrarToast("Você já tem um lobby ativo.");
+            abrirSala(lobbyExistente.id);
+            return;
+        }
+
         const novoLobby = {
             title: titulo,
             game: jogo,
