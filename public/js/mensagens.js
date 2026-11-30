@@ -1,3 +1,4 @@
+
 import {
     initializeApp,
     getApps,
@@ -543,31 +544,39 @@ function criarBotaoAcao(texto, classe, callback) {
     return button;
 }
 
-    
+// EXCLUIR MENSAGEM
 async function excluirMensagem(messageId, message) {
     if (
+        !currentUser ||
+        !activeConversationId ||
         message.senderId !== currentUser.uid ||
         message.deleted
     ) {
         return;
     }
 
-    if (!confirm(
-        "Deseja excluir esta mensagem? Ela deixará de aparecer normalmente na conversa."
-    )) {
+    if (!confirm("Deseja excluir esta mensagem? Ela deixará de aparecer normalmente na conversa.")) {
         return;
     }
 
-    try {
-        const messageRef = doc(
-            db,
-            "conversations",
-            activeConversationId,
-            "messages",
-            messageId
-        );
+    const conversationId = activeConversationId;
 
-        // Exclusão lógica da mensagem.
+    const messageRef = doc(
+        db,
+        "conversations",
+        conversationId,
+        "messages",
+        messageId
+    );
+
+    const conversationRef = doc(
+        db,
+        "conversations",
+        conversationId
+    );
+
+    try {
+        // Exclui logicamente a mensagem.
         await updateDoc(messageRef, {
             deleted: true,
             deletedAt: serverTimestamp()
@@ -575,14 +584,8 @@ async function excluirMensagem(messageId, message) {
 
         messageStatus.textContent = "Mensagem excluída.";
 
-        // Atualiza a prévia separadamente.
+        // Atualiza a prévia somente se ela ainda apontar para esta mensagem.
         try {
-            const conversationRef = doc(
-                db,
-                "conversations",
-                activeConversationId
-            );
-
             const conversationSnap = await getDoc(conversationRef);
 
             if (
@@ -595,17 +598,20 @@ async function excluirMensagem(messageId, message) {
                 });
             }
         } catch (previewError) {
-            console.warn(
-                "A mensagem foi excluída, mas a prévia não foi atualizada:",
+            console.error(
+                "Mensagem excluída, mas houve erro ao atualizar a prévia:",
                 previewError
             );
+
+            messageStatus.textContent =
+                "Mensagem excluída, mas não foi possível atualizar a prévia.";
         }
 
     } catch (error) {
         console.error("Erro ao excluir mensagem:", error);
 
         messageStatus.textContent = erroDePermissao(error)
-            ? "Não foi possível excluir. Verifique as regras do Firestore."
+            ? "O Firestore negou a exclusão. Verifique as regras de mensagens."
             : "Não foi possível excluir a mensagem. Tente novamente.";
     }
 }
@@ -731,7 +737,6 @@ function carregarMensagens(conversationId) {
             if (activeConversationId !== conversationId) return;
 
             if (erroDePermissao(error)) {
-                // Não consultamos a lista privada de bloqueios do outro usuário.
                 mostrarConversaIndisponivel(false);
             } else {
                 messageStatus.textContent =
@@ -741,6 +746,7 @@ function carregarMensagens(conversationId) {
     );
 }
 
+// ENVIAR MENSAGEM
 messageForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -767,10 +773,12 @@ messageForm.addEventListener("submit", async event => {
     messageStatus.textContent = "";
 
     try {
+        const conversationId = activeConversationId;
+
         const messagesRef = collection(
             db,
             "conversations",
-            activeConversationId,
+            conversationId,
             "messages"
         );
 
@@ -779,7 +787,7 @@ messageForm.addEventListener("submit", async event => {
         const conversationRef = doc(
             db,
             "conversations",
-            activeConversationId
+            conversationId
         );
 
         const batch = writeBatch(db);
@@ -801,6 +809,7 @@ messageForm.addEventListener("submit", async event => {
 
         messageInput.value = "";
         messageInput.focus();
+
     } catch (error) {
         console.error("Erro ao enviar mensagem:", error);
 
@@ -813,7 +822,9 @@ messageForm.addEventListener("submit", async event => {
     } finally {
         sendMessageBtn.disabled = conversaIndisponivel;
     }
-});// EDIÇÃO DE MENSAGENS
+});
+
+// EDITAR MENSAGEM
 async function editarMensagem(messageId, message) {
     if (!podeEditarMensagem(message)) {
         messageStatus.textContent =
@@ -844,16 +855,17 @@ async function editarMensagem(messageId, message) {
 
     if (texto === message.text) return;
 
+    const conversationId = activeConversationId;
+
     try {
         const messageRef = doc(
             db,
             "conversations",
-            activeConversationId,
+            conversationId,
             "messages",
             messageId
         );
-        
-        // Atualiza primeiro a mensagem.
+
         await updateDoc(messageRef, {
             text: texto,
             edited: true,
@@ -867,7 +879,7 @@ async function editarMensagem(messageId, message) {
             const conversationRef = doc(
                 db,
                 "conversations",
-                activeConversationId
+                conversationId
             );
 
             const conversationSnap = await getDoc(conversationRef);
@@ -897,7 +909,6 @@ async function editarMensagem(messageId, message) {
     }
 }
 
-
 // CARREGAR CONVERSAS INDIVIDUALMENTE
 // Cada conversa usa o ID formado pelos dois UIDs em ordem alfabética.
 async function carregarConversas() {
@@ -921,7 +932,6 @@ async function carregarConversas() {
 
                 const data = conversationSnap.data();
 
-                // Só adiciona conversas das quais o usuário atual participa.
                 if (
                     !Array.isArray(data.members) ||
                     !data.members.includes(currentUser.uid)
@@ -933,8 +943,8 @@ async function carregarConversas() {
                     id: conversationSnap.id,
                     ...data
                 };
+
             } catch (error) {
-                // É normal não ter permissão para ler conversas entre outros jogadores.
                 if (!erroDePermissao(error)) {
                     console.warn(
                         `Não foi possível carregar a conversa com ${player.uid}:`,
@@ -962,7 +972,9 @@ async function carregarConversas() {
         });
 
     await renderizarConversas();
-}async function renderizarConversas() {
+}
+
+async function renderizarConversas() {
     const renderId = ++numeroRenderConversas;
 
     conversationList.replaceChildren();
@@ -1060,6 +1072,7 @@ async function carregarConversas() {
     });
 }
 
+// PESQUISA
 userSearch.addEventListener("input", pesquisarJogadores);
 
 document.addEventListener("click", event => {
@@ -1068,10 +1081,13 @@ document.addEventListener("click", event => {
     }
 });
 
+// VOLTAR PARA A LISTA DE CONVERSAS
 backToConversations.addEventListener("click", () => {
     chatContainer.classList.remove("mobile-chat-open");
 });
 
+// AUTENTICAÇÃO E INICIALIZAÇÃO
+// AUTENTICAÇÃO E INICIALIZAÇÃO
 onAuthStateChanged(auth, async user => {
     if (!user) {
         window.location.replace("index.html");
@@ -1081,17 +1097,26 @@ onAuthStateChanged(auth, async user => {
     currentUser = user;
 
     try {
+        console.log("1 - Carregando perfil");
         await carregarDadosDoUsuario();
+
+        console.log("2 - Carregando jogadores");
         await carregarJogadores();
+
+        console.log("3 - Carregando conversas");
         await carregarConversas();
+
+        console.log("Inicialização concluída.");
+
     } catch (error) {
         console.error("Erro ao inicializar mensagens:", error);
 
         conversationList.textContent =
-            "Erro ao carregar. Verifique sua conexão e as permissões do Firebase.";
+            `Erro ao carregar: ${error.code || error.message}`;
     }
 });
 
+// LIMPEZA DOS LISTENERS
 window.addEventListener("beforeunload", () => {
     if (unsubscribeConversations) {
         unsubscribeConversations();
