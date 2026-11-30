@@ -2,7 +2,7 @@ import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebase
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import {
     getFirestore, doc, getDoc, collection, addDoc, onSnapshot,
-    query, orderBy, limit, serverTimestamp, runTransaction
+    query, orderBy, limit, serverTimestamp, runTransaction, updateDoc, deleteDoc
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -27,6 +27,8 @@ let stopRoomListener = null;
 let stopChatListener = null;
 let envioEmAndamento = false;
 let saidaEmAndamento = false;
+const JANELA_EDICAO_MS = 15 * 60 * 1000;
+let relogioEdicao = null;
 
 const gameNames = {
     valorant: "VALORANT",
@@ -93,6 +95,26 @@ function renderParticipants(lobby) {
     });
 }
 
+function mensagemPodeSerEditada(message) {
+    if (!message || !message.createdAt || typeof message.createdAt.toDate !== "function") return false;
+    const enviadaEm = message.createdAt.toDate().getTime();
+    return Date.now() - enviadaEm < JANELA_EDICAO_MS;
+}
+
+function atualizarPrazosEdicao() {
+    document.querySelectorAll("[data-edit-deadline]").forEach(button => {
+        const deadline = Number(button.dataset.editDeadline);
+        if (Date.now() >= deadline) {
+            button.remove();
+            const menu = button.closest(".message-menu");
+            if (menu) {
+                const options = menu.querySelector(".message-menu-options");
+                if (options && !options.querySelector("button")) menu.remove();
+            }
+        }
+    });
+}
+
 function renderMessages(snapshot) {
     const container = $("chatMessages");
     container.replaceChildren();
@@ -108,27 +130,155 @@ function renderMessages(snapshot) {
     const messages = snapshot.docs.slice().reverse();
     messages.forEach(messageDoc => {
         const message = messageDoc.data();
-        const row = document.createElement("article");
-        row.className = "chat-message";
+        const ownMessage = currentUser && message.senderUid === currentUser.uid;
+        const canEdit = ownMessage && mensagemPodeSerEditada(message);
 
+        const row = document.createElement("article");
+        row.className = `chat-message${ownMessage ? " own-message" : ""}`;
+        row.dataset.messageId = messageDoc.id;
+
+        const header = document.createElement("div");
+        header.className = "message-header";
         const meta = document.createElement("div");
         meta.className = "message-meta";
         const author = document.createElement("span");
         author.className = "message-author";
-        author.textContent = message.senderName || "Jogador";
+        author.textContent = ownMessage ? "Você" : (message.senderName || "Jogador");
         const time = document.createElement("time");
         time.className = "message-time";
         time.textContent = formatTime(message.createdAt);
         meta.append(author, time);
+        header.appendChild(meta);
+
+        if (ownMessage) {
+            const menuWrap = document.createElement("div");
+            menuWrap.className = "message-menu";
+            const menuToggle = document.createElement("button");
+            menuToggle.type = "button";
+            menuToggle.className = "message-menu-toggle";
+            menuToggle.setAttribute("aria-label", "Opções da mensagem");
+            menuToggle.setAttribute("aria-expanded", "false");
+            menuToggle.textContent = "⋯";
+            const options = document.createElement("div");
+            options.className = "message-menu-options";
+            options.hidden = true;
+
+            if (canEdit) {
+                const editButton = document.createElement("button");
+                editButton.type = "button";
+                editButton.className = "message-action";
+                editButton.textContent = "Editar mensagem";
+                editButton.dataset.editDeadline = String(message.createdAt.toDate().getTime() + JANELA_EDICAO_MS);
+                editButton.addEventListener("click", () => iniciarEdicao(row, messageDoc.id, message.text || ""));
+                options.appendChild(editButton);
+            }
+
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "message-action delete-action";
+            deleteButton.textContent = "Excluir mensagem";
+            deleteButton.addEventListener("click", () => excluirMensagem(messageDoc.id));
+            options.appendChild(deleteButton);
+
+            menuToggle.addEventListener("click", () => {
+                const isOpen = !options.hidden;
+                document.querySelectorAll(".message-menu-options").forEach(menu => menu.hidden = true);
+                document.querySelectorAll(".message-menu-toggle").forEach(button => button.setAttribute("aria-expanded", "false"));
+                options.hidden = isOpen;
+                menuToggle.setAttribute("aria-expanded", String(!isOpen));
+            });
+            menuWrap.append(menuToggle, options);
+            header.appendChild(menuWrap);
+        }
 
         const text = document.createElement("p");
         text.className = "message-text";
         text.textContent = message.text || "";
-        row.append(meta, text);
+        const footer = document.createElement("div");
+        footer.className = "message-footer";
+        if (message.edited === true) {
+            const edited = document.createElement("span");
+            edited.className = "message-edited";
+            edited.textContent = "editada";
+            footer.appendChild(edited);
+        }
+
+        row.append(header, text, footer);
         container.appendChild(row);
     });
 
     container.scrollTop = container.scrollHeight;
+    atualizarPrazosEdicao();
+}
+
+function iniciarEdicao(row, messageId, originalText) {
+    const messageText = row.querySelector(".message-text");
+    if (!messageText || row.querySelector(".message-edit-form")) return;
+
+    const form = document.createElement("form");
+    form.className = "message-edit-form";
+    const input = document.createElement("textarea");
+    input.className = "message-edit-input";
+    input.maxLength = 1000;
+    input.value = originalText;
+    input.required = true;
+    const actions = document.createElement("div");
+    actions.className = "message-edit-actions";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "edit-cancel";
+    cancel.textContent = "Cancelar";
+    cancel.addEventListener("click", () => form.replaceWith(messageText));
+    const save = document.createElement("button");
+    save.type = "submit";
+    save.className = "edit-save";
+    save.textContent = "Salvar";
+    actions.append(cancel, save);
+    form.append(input, actions);
+    messageText.replaceWith(form);
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const newText = input.value.trim();
+        if (!newText || newText === originalText) {
+            form.replaceWith(messageText);
+            return;
+        }
+        if (Date.now() >= (Number(row.querySelector("[data-edit-deadline]")?.dataset.editDeadline) || 0)) {
+            setNotice("O prazo de 15 minutos para editar esta mensagem terminou.");
+            return;
+        }
+        save.disabled = true;
+        save.textContent = "Salvando...";
+        try {
+            await updateDoc(doc(db, "lobbies", lobbyId, "messages", messageId), {
+                text: newText,
+                edited: true,
+                editedAt: serverTimestamp()
+            });
+        } catch (error) {
+            console.error("Erro ao editar mensagem:", error);
+            setNotice(error.code === "permission-denied"
+                ? "O prazo de edição terminou ou o Firebase não permitiu alterar esta mensagem."
+                : "Não foi possível editar a mensagem. Tente novamente.");
+            save.disabled = false;
+            save.textContent = "Salvar";
+        }
+    });
+}
+
+async function excluirMensagem(messageId) {
+    if (!window.confirm("Deseja excluir esta mensagem do chat?")) return;
+    try {
+        await deleteDoc(doc(db, "lobbies", lobbyId, "messages", messageId));
+    } catch (error) {
+        console.error("Erro ao excluir mensagem:", error);
+        setNotice(error.code === "permission-denied"
+            ? "O Firebase não permitiu excluir esta mensagem."
+            : "Não foi possível excluir a mensagem. Tente novamente.");
+    }
 }
 
 function startChatListener() {
@@ -141,6 +291,11 @@ function startChatListener() {
         setNotice("Não foi possível carregar o chat. Confira as regras do Firestore.");
     });
 }
+
+if (!relogioEdicao) {
+    relogioEdicao = window.setInterval(atualizarPrazosEdicao, 1000);
+}
+
 
 function startRoomListener() {
     if (stopRoomListener) stopRoomListener();
@@ -316,4 +471,5 @@ onAuthStateChanged(auth, async user => {
 window.addEventListener("beforeunload", () => {
     if (stopRoomListener) stopRoomListener();
     if (stopChatListener) stopChatListener();
+    if (relogioEdicao) window.clearInterval(relogioEdicao);
 });

@@ -59,50 +59,25 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 40
         && request.resource.data.keys().hasOnly([
-          'uid',
-          'name',
-          'email',
-          'bio',
-          'about',
-          'photoURL',
-          'coverURL',
-          'status',
-          'platform',
-          'accentColor',
-          'favoriteGames',
-          'badges',
-          'posts',
-          'postsCount',
-          'friendsCount',
-          'eventsCount',
-          'createdAt'
+          'uid', 'name', 'email', 'bio', 'about',
+          'photoURL', 'coverURL', 'status', 'platform',
+          'accentColor', 'favoriteGames', 'badges', 'posts',
+          'postsCount', 'friendsCount', 'eventsCount', 'createdAt'
         ]);
 
       allow update: if isOwner(userId)
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.email == resource.data.email
         && request.resource.data.diff(resource.data)
-          .affectedKeys()
-          .hasOnly([
-            'name',
-            'bio',
-            'about',
-            'photoURL',
-            'coverURL',
-            'status',
-            'platform',
-            'accentColor',
-            'favoriteGames',
-            'badges',
-            'posts',
-            'postsCount',
-            'friendsCount',
+          .affectedKeys().hasOnly([
+            'name', 'bio', 'about', 'photoURL', 'coverURL',
+            'status', 'platform', 'accentColor', 'favoriteGames',
+            'badges', 'posts', 'postsCount', 'friendsCount',
             'eventsCount'
           ]);
 
       allow delete: if false;
 
-      // USUÁRIOS BLOQUEADOS
       match /blocked/{blockedUid} {
 
         allow read: if isOwner(userId);
@@ -112,12 +87,10 @@ service cloud.firestore {
           && request.resource.data.uid == blockedUid
           && request.resource.data.createdAt == request.time
           && request.resource.data.keys().hasOnly([
-            'uid',
-            'createdAt'
+            'uid', 'createdAt'
           ]);
 
         allow delete: if isOwner(userId);
-
         allow update: if false;
       }
     }
@@ -130,45 +103,21 @@ service cloud.firestore {
       allow create: if isOwner(userId)
         && request.resource.data.uid == userId
         && request.resource.data.keys().hasOnly([
-          'uid',
-          'name',
-          'displayName',
-          'nameLower',
-          'bio',
-          'about',
-          'photoURL',
-          'coverURL',
-          'status',
-          'platform',
-          'favoriteGames',
-          'badges',
-          'posts',
-          'postsCount',
-          'friendsCount',
-          'eventsCount',
-          'updatedAt'
+          'uid', 'name', 'displayName', 'nameLower',
+          'bio', 'about', 'photoURL', 'coverURL',
+          'status', 'platform', 'favoriteGames', 'badges',
+          'posts', 'postsCount', 'friendsCount',
+          'eventsCount', 'updatedAt'
         ]);
 
       allow update: if isOwner(userId)
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.diff(resource.data)
-          .affectedKeys()
-          .hasOnly([
-            'name',
-            'displayName',
-            'nameLower',
-            'bio',
-            'about',
-            'photoURL',
-            'coverURL',
-            'status',
-            'platform',
-            'favoriteGames',
-            'badges',
-            'posts',
-            'postsCount',
-            'friendsCount',
-            'eventsCount',
+          .affectedKeys().hasOnly([
+            'name', 'displayName', 'nameLower', 'bio',
+            'about', 'photoURL', 'coverURL', 'status',
+            'platform', 'favoriteGames', 'badges', 'posts',
+            'postsCount', 'friendsCount', 'eventsCount',
             'updatedAt'
           ]);
 
@@ -188,24 +137,14 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
-          'members',
-          'memberNames',
-          'memberPhotos',
-          'lastMessage',
-          'lastSenderId',
-          'lastMessageId',
-          'lastMessageAt',
-          'createdAt'
+          'members', 'memberNames', 'memberPhotos',
+          'lastMessage', 'lastSenderId', 'lastMessageId',
+          'lastMessageAt', 'createdAt'
         ])
         && request.resource.data.keys().hasAll([
-          'members',
-          'memberNames',
-          'memberPhotos',
-          'lastMessage',
-          'lastSenderId',
-          'lastMessageId',
-          'lastMessageAt',
-          'createdAt'
+          'members', 'memberNames', 'memberPhotos',
+          'lastMessage', 'lastSenderId', 'lastMessageId',
+          'lastMessageAt', 'createdAt'
         ])
         && request.resource.data.members is list
         && request.resource.data.members.size() == 2
@@ -235,31 +174,32 @@ service cloud.firestore {
       allow update: if isConversationMember(conversationId)
         && !conversationHasBlock(conversationId)
         && request.resource.data.members == resource.data.members
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'memberNames',
-          'memberPhotos',
-          'lastMessage',
-          'lastSenderId',
-          'lastMessageId',
-          'lastMessageAt'
-        ])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'memberNames', 'memberPhotos', 'lastMessage',
+            'lastSenderId', 'lastMessageId', 'lastMessageAt'
+          ])
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessage'])
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(['lastMessage'])
           || (
             request.resource.data.lastMessage is string
             && request.resource.data.lastMessage.size() <= 2000
           )
         )
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSenderId'])
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(['lastSenderId'])
           || request.resource.data.lastSenderId == request.auth.uid
         )
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessageId'])
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(['lastMessageId'])
           || request.resource.data.lastMessageId is string
         )
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessageAt'])
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(['lastMessageAt'])
           || request.resource.data.lastMessageAt == request.time
         );
 
@@ -274,14 +214,10 @@ service cloud.firestore {
         allow create: if isConversationMember(conversationId)
           && !conversationHasBlock(conversationId)
           && request.resource.data.keys().hasOnly([
-            'text',
-            'senderId',
-            'createdAt'
+            'text', 'senderId', 'createdAt'
           ])
           && request.resource.data.keys().hasAll([
-            'text',
-            'senderId',
-            'createdAt'
+            'text', 'senderId', 'createdAt'
           ])
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.text is string
@@ -298,15 +234,10 @@ service cloud.firestore {
           && (
             (
               request.time < resource.data.createdAt + duration.value(15, 'm')
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                'text',
-                'originalText',
-                'editedAt'
-              ])
-              && request.resource.data.diff(resource.data).affectedKeys().hasAll([
-                'text',
-                'editedAt'
-              ])
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['text', 'originalText', 'editedAt'])
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasAll(['text', 'editedAt'])
               && request.resource.data.text is string
               && request.resource.data.text.size() > 0
               && request.resource.data.text.size() <= 2000
@@ -319,20 +250,88 @@ service cloud.firestore {
             )
             ||
             (
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                'deleted',
-                'deletedAt'
-              ])
-              && request.resource.data.diff(resource.data).affectedKeys().hasAll([
-                'deleted',
-                'deletedAt'
-              ])
+              request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['deleted', 'deletedAt'])
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasAll(['deleted', 'deletedAt'])
               && request.resource.data.deleted == true
               && request.resource.data.deletedAt == request.time
             )
           );
 
         allow delete: if false;
+      }
+    }
+
+    // CHAMADAS DE ÁUDIO E VÍDEO
+    match /calls/{callId} {
+
+      function callParticipant() {
+        return signedIn()
+          && (
+            request.auth.uid == resource.data.callerId
+            || request.auth.uid == resource.data.receiverId
+          );
+      }
+
+      function validCallParticipants() {
+        return signedIn()
+          && request.resource.data.callerId is string
+          && request.resource.data.receiverId is string
+          && request.resource.data.callerId != request.resource.data.receiverId
+          && request.resource.data.conversationId is string
+          && isConversationMember(request.resource.data.conversationId)
+          && request.resource.data.callerId in get(
+            /databases/$(database)/documents/conversations/$(request.resource.data.conversationId)
+          ).data.members
+          && request.resource.data.receiverId in get(
+            /databases/$(database)/documents/conversations/$(request.resource.data.conversationId)
+          ).data.members;
+      }
+
+      allow create: if validCallParticipants()
+        && request.resource.data.callerId == request.auth.uid
+        && request.resource.data.status == 'calling'
+        && request.resource.data.type in ['audio', 'video']
+        && request.resource.data.keys().hasOnly([
+          'callerId', 'receiverId', 'conversationId',
+          'type', 'status', 'offer', 'createdAt'
+        ]);
+
+      allow get: if callParticipant();
+
+      allow list: if signedIn()
+        && resource.data.receiverId == request.auth.uid;
+
+      allow update: if callParticipant()
+        && request.resource.data.callerId == resource.data.callerId
+        && request.resource.data.receiverId == resource.data.receiverId
+        && request.resource.data.conversationId == resource.data.conversationId
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'answer'])
+        && (
+          (
+            request.auth.uid == resource.data.receiverId
+            && request.resource.data.status == 'accepted'
+            && request.resource.data.answer is map
+          )
+          ||
+          (
+            request.resource.data.status in ['rejected', 'ended']
+          )
+        );
+
+      allow delete: if false;
+
+      match /callerCandidates/{candidateId} {
+        allow read, create: if callParticipant();
+        allow update, delete: if false;
+      }
+
+      match /receiverCandidates/{candidateId} {
+        allow read, create: if callParticipant();
+        allow update, delete: if false;
       }
     }
 
@@ -349,23 +348,16 @@ service cloud.firestore {
           )
         )
         && request.resource.data.reason in [
-          'spam',
-          'harassment',
-          'inappropriate_content',
-          'impersonation',
-          'other'
+          'spam', 'harassment', 'inappropriate_content',
+          'impersonation', 'other'
         ]
         && request.resource.data.details is string
         && request.resource.data.details.size() <= 1000
         && request.resource.data.status == 'new'
         && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly([
-          'reporterUid',
-          'targetUid',
-          'reason',
-          'details',
-          'status',
-          'createdAt'
+          'reporterUid', 'targetUid', 'reason',
+          'details', 'status', 'createdAt'
         ]);
 
       allow read, update, delete: if false;
@@ -436,15 +428,17 @@ service cloud.firestore {
         && request.resource.data.members[0].name is string
         && request.resource.data.members[0].name.size() <= 40
         && request.resource.data.members[0].photoURL is string
-        && request.resource.data.members[0].keys().hasOnly(['uid', 'name', 'photoURL'])
+        && request.resource.data.members[0].keys().hasOnly([
+          'uid', 'name', 'photoURL'
+        ])
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time;
 
-      // ENTRAR: adiciona somente a própria conta e respeita o limite escolhido.
       allow update: if signedIn()
         && resource.data.members is list
         && request.resource.data.members is list
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'status'])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['members', 'status'])
         && (
           (
             request.resource.data.members.size() == resource.data.members.size() + 1
@@ -456,7 +450,8 @@ service cloud.firestore {
             && request.resource.data.members[resource.data.members.size()].name is string
             && request.resource.data.members[resource.data.members.size()].name.size() <= 40
             && request.resource.data.members[resource.data.members.size()].photoURL is string
-            && request.resource.data.members[resource.data.members.size()].keys().hasOnly(['uid', 'name', 'photoURL'])
+            && request.resource.data.members[resource.data.members.size()].keys()
+              .hasOnly(['uid', 'name', 'photoURL'])
             && request.resource.data.status == (
               request.resource.data.members.size() == resource.data.maxPlayers
                 ? 'full'
@@ -465,7 +460,6 @@ service cloud.firestore {
           )
           ||
           (
-            // SAIR: um participante remove somente a própria entrada.
             resource.data.ownerUid != request.auth.uid
             && lobbyHasMember(resource.data.members, request.auth.uid)
             && request.resource.data.members.size() == resource.data.members.size() - 1
@@ -480,6 +474,7 @@ service cloud.firestore {
 
       // CHAT DE CADA SALA
       match /messages/{messageId} {
+
         allow read: if isLobbyMember(lobbyId);
 
         allow create: if isLobbyMember(lobbyId)
@@ -497,7 +492,20 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 1000
           && request.resource.data.createdAt == request.time;
 
-        allow update, delete: if false;
+        allow update: if isLobbyMember(lobbyId)
+          && resource.data.senderUid == request.auth.uid
+          && resource.data.createdAt is timestamp
+          && request.time <= resource.data.createdAt + duration.value(15, 'm')
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['text', 'edited', 'editedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.edited == true
+          && request.resource.data.editedAt == request.time;
+
+        allow delete: if isLobbyMember(lobbyId)
+          && resource.data.senderUid == request.auth.uid;
       }
     }
   }

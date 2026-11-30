@@ -1,16 +1,4 @@
 import {
-    collection,
-    doc,
-    setDoc,
-    updateDoc,
-    addDoc,
-    onSnapshot,
-    serverTimestamp,
-    query,
-    where
-} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
-
-import {
     initializeApp,
     getApps,
     getApp
@@ -27,6 +15,9 @@ import {
     doc,
     getDoc,
     getDocs,
+    setDoc,
+    updateDoc,
+    addDoc,
     runTransaction,
     writeBatch,
     query,
@@ -35,6 +26,8 @@ import {
     orderBy,
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+
+import { inicializarChamadas } from "./chamadas.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjt0g",
