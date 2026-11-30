@@ -1,3 +1,14 @@
+import {
+    collection,
+    doc,
+    setDoc,
+    updateDoc,
+    addDoc,
+    onSnapshot,
+    serverTimestamp,
+    query,
+    where
+} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 import {
     initializeApp,
@@ -904,6 +915,20 @@ function carregarConversas() {
         }
     );
 }
+
+        inicializarChamadas({
+            auth,
+            db,
+             getConversaAtiva: () => {
+                 if (!activeConversationId || !activePlayer) return null;
+
+        return {
+            id: activeConversationId,
+            participantId: activePlayer.uid,
+            participantName: activePlayer.name
+        };
+    }
+});
 
 async function renderizarConversas() {
     const renderId = ++numeroRenderConversas;

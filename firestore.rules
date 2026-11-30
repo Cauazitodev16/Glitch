@@ -377,10 +377,128 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // SALAS
+    // SALAS E PARTICIPANTES
+    function lobbyHasMember(members, uid) {
+      return (members.size() > 0 && members[0].uid == uid)
+        || (members.size() > 1 && members[1].uid == uid)
+        || (members.size() > 2 && members[2].uid == uid)
+        || (members.size() > 3 && members[3].uid == uid)
+        || (members.size() > 4 && members[4].uid == uid)
+        || (members.size() > 5 && members[5].uid == uid)
+        || (members.size() > 6 && members[6].uid == uid)
+        || (members.size() > 7 && members[7].uid == uid)
+        || (members.size() > 8 && members[8].uid == uid)
+        || (members.size() > 9 && members[9].uid == uid);
+    }
+
+    function isLobbyMember(lobbyId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/lobbies/$(lobbyId))
+        && get(/databases/$(database)/documents/lobbies/$(lobbyId)).data.members is list
+        && lobbyHasMember(
+          get(/databases/$(database)/documents/lobbies/$(lobbyId)).data.members,
+          request.auth.uid
+        )
+        && !isBlocked(
+          request.auth.uid,
+          get(/databases/$(database)/documents/lobbies/$(lobbyId)).data.ownerUid
+        );
+    }
+
     match /lobbies/{lobbyId} {
       allow read: if signedIn();
-      allow write: if false;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'title', 'game', 'description', 'ownerUid', 'ownerName',
+          'ownerPhoto', 'maxPlayers', 'members', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'title', 'game', 'description', 'ownerUid', 'ownerName',
+          'ownerPhoto', 'maxPlayers', 'members', 'status', 'createdAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 45
+        && request.resource.data.game in [
+          'valorant', 'cs2', 'rocket-league', 'minecraft', 'outro'
+        ]
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 240
+        && request.resource.data.ownerName is string
+        && request.resource.data.ownerName.size() <= 40
+        && request.resource.data.ownerPhoto is string
+        && request.resource.data.maxPlayers in [2, 3, 4, 5, 6, 8, 10]
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 1
+        && request.resource.data.members[0].uid == request.auth.uid
+        && request.resource.data.members[0].name is string
+        && request.resource.data.members[0].name.size() <= 40
+        && request.resource.data.members[0].photoURL is string
+        && request.resource.data.members[0].keys().hasOnly(['uid', 'name', 'photoURL'])
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+
+      // ENTRAR: adiciona somente a própria conta e respeita o limite escolhido.
+      allow update: if signedIn()
+        && resource.data.members is list
+        && request.resource.data.members is list
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'status'])
+        && (
+          (
+            request.resource.data.members.size() == resource.data.members.size() + 1
+            && request.resource.data.members.size() <= resource.data.maxPlayers
+            && request.resource.data.members.hasAll(resource.data.members)
+            && !lobbyHasMember(resource.data.members, request.auth.uid)
+            && !isBlocked(request.auth.uid, resource.data.ownerUid)
+            && request.resource.data.members[resource.data.members.size()].uid == request.auth.uid
+            && request.resource.data.members[resource.data.members.size()].name is string
+            && request.resource.data.members[resource.data.members.size()].name.size() <= 40
+            && request.resource.data.members[resource.data.members.size()].photoURL is string
+            && request.resource.data.members[resource.data.members.size()].keys().hasOnly(['uid', 'name', 'photoURL'])
+            && request.resource.data.status == (
+              request.resource.data.members.size() == resource.data.maxPlayers
+                ? 'full'
+                : 'open'
+            )
+          )
+          ||
+          (
+            // SAIR: um participante remove somente a própria entrada.
+            resource.data.ownerUid != request.auth.uid
+            && lobbyHasMember(resource.data.members, request.auth.uid)
+            && request.resource.data.members.size() == resource.data.members.size() - 1
+            && resource.data.members.hasAll(request.resource.data.members)
+            && !lobbyHasMember(request.resource.data.members, request.auth.uid)
+            && request.resource.data.status == 'open'
+          )
+        );
+
+      allow delete: if signedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      // CHAT DE CADA SALA
+      match /messages/{messageId} {
+        allow read: if isLobbyMember(lobbyId);
+
+        allow create: if isLobbyMember(lobbyId)
+          && request.resource.data.keys().hasOnly([
+            'text', 'senderUid', 'senderName', 'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'text', 'senderUid', 'senderName', 'createdAt'
+          ])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() <= 40
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
     }
   }
 }

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111114">
+    <title>Glitch | Sala</title>
+    <link rel="stylesheet" href="css/sala.css">
+</head>
+<body>
+    <aside class="sidebar">
+
+    <a class="logo-mini" href="home.html" title="Glitch">
+        <img src="assets/logo-glitch.png" alt="Glitch">
+    </a>
+
+    <a class="nav-icon" href="home.html"
+       aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24">
+            <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>
+        </svg>
+    </a>
+
+    <a class="nav-icon active" href="lobbies.html"
+       aria-label="Lobbies" title="Lobbies">
+        <svg viewBox="0 0 24 24">
+            <path d="M6 11h4m-2-2v4m8-2h.01M19 8h.01M5 6h14a3 3 0 0 1 2.8 4l-2 6a3 3 0 0 1-4.5 1.5L12 15l-3.3 2.5A3 3 0 0 1 4.2 16l-2-6A3 3 0 0 1 5 6z"/>
+        </svg>
+    </a>
+
+    <a class="nav-icon" href="social.html"
+       aria-label="Área Social" title="Área Social">
+        <svg viewBox="0 0 24 24">
+            <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.8a9 9 0 0 1-.9-4.2A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8z"/>
+        </svg>
+    </a>
+
+    <a class="nav-icon" href="mensagens.html"
+       aria-label="Mensagens" title="Mensagens">
+        <svg viewBox="0 0 24 24">
+            <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.8a9 9 0 0 1-.9-4.2A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8z"/>
+            <path d="M8 12h.01M12 12h.01M16 12h.01"/>
+        </svg>
+    </a>
+
+    <a class="nav-icon" href="notificacoes.html"
+       aria-label="Notificações" title="Notificações">
+        <svg viewBox="0 0 24 24">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+        </svg>
+    </a>
+
+    <a class="nav-icon" href="configuracoes.html"
+       aria-label="Configurações" title="Configurações">
+        <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2z"/>
+        </svg>
+    </a>
+
+    <a class="nav-icon profile-icon" href="perfil.html"
+       aria-label="Perfil" title="Perfil">
+        <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 21a8 8 0 0 1 16 0"/>
+        </svg>
+    </a>
+
+</aside>
+
+    <main class="room-page">
+        <header class="room-topbar">
+            <button class="back-link" id="leaveRoomTopButton" type="button" style="background:transparent;border:0;cursor:pointer">← Sair e voltar aos lobbies</button>
+            <span class="brand-label">GLITCH / SALA DE JOGO</span>
+        </header>
+
+        <section class="room-heading">
+            <div>
+                <span class="eyebrow" id="roomGame">CARREGANDO SALA</span>
+                <h1 id="roomTitle">Entrando no lobby...</h1>
+                <p id="roomDescription">Aguarde enquanto carregamos os participantes.</p>
+            </div>
+            <div class="room-capacity" id="roomCapacity">— / — jogadores</div>
+        </section>
+
+        <div class="room-layout">
+            <section class="voice-panel panel">
+                <div class="panel-heading">
+                    <div>
+                        <span class="eyebrow">CONVÍVIO DA EQUIPE</span>
+                        <h2>Sala de voz</h2>
+                    </div>
+                    <span class="connection-status"><i></i> Sala aberta</span>
+                </div>
+
+                <div class="voice-placeholder">
+                    <div class="voice-symbol">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4m-4 0h8"/></svg>
+                    </div>
+                    <h3>Chamada de voz</h3>
+                    <p>A sala e o chat já estão disponíveis. A conexão de voz será ativada na próxima etapa, com conexão segura entre os participantes.</p>
+                    <button type="button" class="mic-button" id="micButton" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4m-4 0h8"/></svg>
+                        Microfone indisponível nesta etapa
+                    </button>
+                    <small>Seu microfone não será acessado enquanto a chamada não estiver configurada.</small>
+                </div>
+
+                <div class="participants-section">
+                    <div class="section-title"><h3>Participantes</h3><span id="participantCount">0</span></div>
+                    <div id="participantList" class="participant-list">
+                        <p class="muted-message">Carregando participantes...</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="chat-panel panel">
+                <div class="panel-heading chat-heading">
+                    <div>
+                        <span class="eyebrow">CONVERSE COM A EQUIPE</span>
+                        <h2>Chat do lobby</h2>
+                    </div>
+                    <span class="chat-live"><i></i> Ao vivo</span>
+                </div>
+
+                <div id="chatMessages" class="chat-messages" aria-live="polite">
+                    <p class="muted-message">Carregando mensagens...</p>
+                </div>
+
+                <form id="chatForm" class="chat-form">
+                    <label class="sr-only" for="chatInput">Escreva uma mensagem</label>
+                    <input id="chatInput" type="text" maxlength="1000" placeholder="Escreva uma mensagem..." autocomplete="off" required>
+                    <button type="submit" id="sendMessageButton" aria-label="Enviar mensagem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+                    </button>
+                </form>
+                <p class="chat-note">Evite compartilhar dados pessoais. Respeite os outros participantes.</p>
+            </section>
+        </div>
+
+        <div class="room-bottom-actions">
+            <p id="roomNotice" role="status"></p>
+            <button class="leave-button" id="leaveRoomButton" type="button" style="background:transparent;cursor:pointer">Sair da sala</button>
+        </div>
+    </main>
+
+    <script type="module" src="js/sala.js"></script>
+</body>
+</html>

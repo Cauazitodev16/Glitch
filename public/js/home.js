@@ -25,6 +25,10 @@ import {
     limit
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
+/* =========================================
+   FIREBASE
+========================================= */
+
 const firebaseConfig = {
     apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjt0g",
     authDomain: "meetq-9b370.firebaseapp.com",
@@ -41,20 +45,42 @@ const app = getApps().length
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-const $ = selector => document.querySelector(selector);
+/* =========================================
+   ELEMENTOS DA PÁGINA
+========================================= */
 
-let usuarioAtual = null;
-let temporizadorBusca = null;
-let ultimaBusca = 0;
+const $ = selector => document.querySelector(selector);
 
 const searchInput = $("#searchInput");
 const searchResults = $("#searchResults");
 const themeToggle = $("#themeToggle");
 
+const usernameElement = $("#username");
+const totalUsersElement = $("#totalUsers");
+const totalLobbiesElement = $("#totalLobbies");
+const totalEventsElement = $("#totalEvents");
+
+/* =========================================
+   VARIÁVEIS
+========================================= */
+
+let usuarioAtual = null;
+let temporizadorBusca = null;
+let ultimaBusca = 0;
+
 const bloqueioCache = new Map();
 
+/* =========================================
+   FUNÇÕES AUXILIARES
+========================================= */
+
 function nomeDoJogador(usuario = {}) {
-    return usuario.displayName || usuario.name || "Jogador";
+    return (
+        usuario.displayName ||
+        usuario.name ||
+        usuario.nome ||
+        "Jogador"
+    );
 }
 
 function fotoSegura(url) {
@@ -65,12 +91,28 @@ function fotoSegura(url) {
     try {
         const imagem = new URL(url);
 
-        return imagem.protocol === "https:"
-            ? imagem.href
-            : "";
+        if (imagem.protocol !== "https:") {
+            return "";
+        }
+
+        return imagem.href;
     } catch {
         return "";
     }
+}
+
+function escaparTexto(texto) {
+    return String(texto ?? "").replace(/[&<>"']/g, caractere => {
+        const entidades = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entidades[caractere];
+    });
 }
 
 function criarAvatarNeutro(bloqueado = false, nome = "Jogador") {
@@ -79,7 +121,10 @@ function criarAvatarNeutro(bloqueado = false, nome = "Jogador") {
     if (bloqueado) {
         conteudo = `
             <circle cx="50" cy="35" r="18" fill="#fff"/>
-            <path d="M15 91c2-22 16-34 35-34s33 12 35 34" fill="#fff"/>
+            <path
+                d="M15 91c2-22 16-34 35-34s33 12 35 34"
+                fill="#fff"
+            />
         `;
     } else {
         const inicial = nomeDoJogador({ name: nome })
@@ -96,7 +141,7 @@ function criarAvatarNeutro(bloqueado = false, nome = "Jogador") {
                 font-size="43"
                 font-weight="700"
                 fill="#fff"
-            >${inicial.replace(/[&<>"']/g, "")}</text>
+            >${escaparTexto(inicial)}</text>
         `;
     }
 
@@ -115,38 +160,6 @@ function criarAvatarNeutro(bloqueado = false, nome = "Jogador") {
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
-// Verifica se o usuário atual bloqueou o jogador pesquisado.
-async function usuarioBloqueado(uid) {
-    if (!usuarioAtual || !uid) {
-        return false;
-    }
-
-    if (bloqueioCache.has(uid)) {
-        return bloqueioCache.get(uid);
-    }
-
-    try {
-        const referencia = doc(
-            db,
-            "users",
-            usuarioAtual.uid,
-            "blocked",
-            uid
-        );
-
-        const resultado = await getDoc(referencia);
-        const bloqueado = resultado.exists();
-
-        bloqueioCache.set(uid, bloqueado);
-
-        return bloqueado;
-    } catch (error) {
-        console.error("Erro ao verificar bloqueio:", error);
-        return false;
-    }
-}
-
-// Cria a imagem do jogador.
 function criarImagemUsuario(usuario, bloqueado = false) {
     const imagem = document.createElement("img");
 
@@ -173,10 +186,51 @@ function criarImagemUsuario(usuario, bloqueado = false) {
     return imagem;
 }
 
-// AUTENTICAÇÃO E PERFIL PÚBLICO
+/* =========================================
+   BLOQUEIOS
+========================================= */
+
+async function usuarioBloqueado(uid) {
+    if (!usuarioAtual || !uid) {
+        return false;
+    }
+
+    if (bloqueioCache.has(uid)) {
+        return bloqueioCache.get(uid);
+    }
+
+    try {
+        const referencia = doc(
+            db,
+            "users",
+            usuarioAtual.uid,
+            "blocked",
+            uid
+        );
+
+        const resultado = await getDoc(referencia);
+        const bloqueado = resultado.exists();
+
+        bloqueioCache.set(uid, bloqueado);
+
+        return bloqueado;
+
+    } catch (error) {
+        console.error("Erro ao verificar bloqueio:", error);
+
+        // Não exibe o resultado se não foi possível
+        // confirmar o estado do bloqueio.
+        return null;
+    }
+}
+
+/* =========================================
+   AUTENTICAÇÃO
+========================================= */
 
 onAuthStateChanged(auth, async user => {
     if (!user) {
+        usuarioAtual = null;
         window.location.replace("index.html");
         return;
     }
@@ -184,131 +238,152 @@ onAuthStateChanged(auth, async user => {
     usuarioAtual = user;
 
     try {
-        const referencia = doc(db, "users", user.uid);
-        const resultado = await getDoc(referencia);
-
-        if (!resultado.exists()) {
-            console.error("Perfil do usuário não encontrado.");
-            return;
-        }
-
-        const dados = resultado.data();
-
-        const username = $("#username");
-
-        if (username) {
-            username.textContent = nomeDoJogador(dados);
-        }
-
-        // Publica somente informações públicas.
-        const perfilPublico = {
-            uid: user.uid,
-            name: dados.name || "Jogador",
-            nameLower: (dados.name || "Jogador")
-                .toLocaleLowerCase("pt-BR"),
-            bio: dados.bio || "",
-            about: dados.about || "",
-            photoURL: fotoSegura(dados.photoURL),
-            coverURL: fotoSegura(dados.coverURL),
-            status: dados.status || "offline",
-            platform: dados.platform || "",
-            favoriteGames: Array.isArray(dados.favoriteGames)
-                ? dados.favoriteGames
-                : [],
-            badges: Array.isArray(dados.badges)
-                ? dados.badges
-                : [],
-            posts: Array.isArray(dados.posts)
-                ? dados.posts
-                : [],
-            postsCount: dados.postsCount || 0,
-            friendsCount: dados.friendsCount || 0,
-            eventsCount: dados.eventsCount || 0,
-            updatedAt: new Date().toISOString()
-        };
-
-        await setDoc(
-            doc(db, "publicUsers", user.uid),
-            perfilPublico
-        );
-
+        await carregarPerfilUsuario(user);
     } catch (error) {
-        console.error(
-            "Erro ao preparar perfil público:",
-            error
-        );
+        console.error("Erro ao carregar perfil:", error);
     }
 
     carregarEstatisticas();
 });
 
-// ESTATÍSTICAS
+async function carregarPerfilUsuario(user) {
+    const referencia = doc(db, "users", user.uid);
+    const resultado = await getDoc(referencia);
+
+    if (!resultado.exists()) {
+        console.error("Perfil do usuário não encontrado.");
+        return;
+    }
+
+    const dados = resultado.data();
+
+    if (usernameElement) {
+        usernameElement.textContent = nomeDoJogador(dados);
+    }
+
+    /*
+     * Publica somente os campos previstos
+     * nas regras atuais do Firestore.
+     */
+
+    const perfilPublico = {
+        uid: user.uid,
+
+        name: dados.name || "Jogador",
+
+        nameLower: (dados.name || "Jogador")
+            .toLocaleLowerCase("pt-BR"),
+
+        bio: dados.bio || "",
+        about: dados.about || "",
+
+        photoURL: fotoSegura(dados.photoURL),
+        coverURL: fotoSegura(dados.coverURL),
+
+        status: dados.status || "offline",
+        platform: dados.platform || "",
+
+        favoriteGames: Array.isArray(dados.favoriteGames)
+            ? dados.favoriteGames
+            : [],
+
+        badges: Array.isArray(dados.badges)
+            ? dados.badges
+            : [],
+
+        posts: Array.isArray(dados.posts)
+            ? dados.posts
+            : [],
+
+        postsCount: Number(dados.postsCount) || 0,
+        friendsCount: Number(dados.friendsCount) || 0,
+        eventsCount: Number(dados.eventsCount) || 0,
+
+        updatedAt: new Date().toISOString()
+    };
+
+    await setDoc(
+        doc(db, "publicUsers", user.uid),
+        perfilPublico,
+        { merge: true }
+    );
+}
+
+/* =========================================
+   ESTATÍSTICAS
+========================================= */
 
 async function carregarEstatisticas() {
-    const totalUsers = $("#totalUsers");
-    const totalLobbies = $("#totalLobbies");
-    const totalEvents = $("#totalEvents");
+    await Promise.all([
+        carregarContagem(
+            "publicUsers",
+            totalUsersElement
+        ),
+
+        carregarContagem(
+            "lobbies",
+            totalLobbiesElement
+        ),
+
+        carregarContagem(
+            "events",
+            totalEventsElement
+        )
+    ]);
+}
+
+async function carregarContagem(nomeColecao, elemento) {
+    if (!elemento) return;
 
     try {
-        const usuarios = await getCountFromServer(
-            collection(db, "publicUsers")
+        const resultado = await getCountFromServer(
+            collection(db, nomeColecao)
         );
 
-        if (totalUsers) {
-            totalUsers.textContent = usuarios.data().count;
-        }
-    } catch (error) {
-        console.error("Erro ao contar jogadores:", error);
-    }
+        elemento.textContent = resultado.data().count;
 
-    try {
-        const lobbies = await getCountFromServer(
-            collection(db, "lobbies")
+    } catch (error) {
+        console.error(
+            `Erro ao contar documentos de ${nomeColecao}:`,
+            error
         );
 
-        if (totalLobbies) {
-            totalLobbies.textContent = lobbies.data().count;
-        }
-    } catch (error) {
-        console.error("Erro ao contar lobbies:", error);
-    }
-
-    try {
-        const eventos = await getCountFromServer(
-            collection(db, "events")
-        );
-
-        if (totalEvents) {
-            totalEvents.textContent = eventos.data().count;
-        }
-    } catch (error) {
-        console.error("Erro ao contar eventos:", error);
+        elemento.textContent = "—";
     }
 }
 
-// BUSCA DE JOGADORES
+/* =========================================
+   MENSAGENS DA BUSCA
+========================================= */
 
 function mostrarMensagemBusca(texto) {
     if (!searchResults) return;
 
-    searchResults.replaceChildren();
-
     const mensagem = document.createElement("div");
+
     mensagem.className = "search-message";
     mensagem.textContent = texto;
 
-    searchResults.appendChild(mensagem);
+    searchResults.replaceChildren(mensagem);
     searchResults.classList.add("visible");
 }
 
+/* =========================================
+   RESULTADOS DA BUSCA
+========================================= */
+
 async function criarResultado(usuario) {
+    const bloqueado = await usuarioBloqueado(usuario.uid);
+
+    if (bloqueado === null) {
+        return null;
+    }
+
     const botao = document.createElement("button");
 
     botao.type = "button";
     botao.className = "search-result";
     botao.setAttribute("role", "option");
-
-    const bloqueado = await usuarioBloqueado(usuario.uid);
 
     botao.appendChild(
         criarImagemUsuario(usuario, bloqueado)
@@ -318,23 +393,35 @@ async function criarResultado(usuario) {
     informacoes.className = "search-result-info";
 
     const nome = document.createElement("strong");
-    nome.textContent = nomeDoJogador(usuario);
+    nome.textContent = bloqueado
+        ? "Usuário bloqueado"
+        : nomeDoJogador(usuario);
 
     const bio = document.createElement("small");
+
     bio.textContent = bloqueado
-        ? "Usuário bloqueado"
+        ? "Você bloqueou este jogador"
         : (usuario.bio || "Sem biografia");
 
     informacoes.append(nome, bio);
     botao.appendChild(informacoes);
 
-    botao.addEventListener("click", () => {
-        window.location.href =
-            `perfil-publico.html?uid=${encodeURIComponent(usuario.uid)}`;
-    });
+    if (!bloqueado) {
+        botao.addEventListener("click", () => {
+            window.location.href =
+                `perfil-publico.html?uid=${encodeURIComponent(usuario.uid)}`;
+        });
+    } else {
+        botao.disabled = true;
+        botao.setAttribute("aria-disabled", "true");
+    }
 
     return botao;
 }
+
+/* =========================================
+   PESQUISAR JOGADORES
+========================================= */
 
 async function pesquisarJogadores(termo) {
     const numeroBusca = ++ultimaBusca;
@@ -371,10 +458,17 @@ async function pesquisarJogadores(termo) {
             return;
         }
 
-        const jogadores = resultado.docs.map(documento => ({
-            uid: documento.id,
-            ...documento.data()
-        })).filter(usuario => usuario.uid !== usuarioAtual?.uid);
+        const jogadores = resultado.docs
+            .map(documento => ({
+                uid: documento.id,
+                ...documento.data()
+            }))
+            .filter(usuario => usuario.uid !== usuarioAtual?.uid);
+
+        if (!jogadores.length) {
+            mostrarMensagemBusca("Nenhum jogador encontrado.");
+            return;
+        }
 
         const resultados = await Promise.all(
             jogadores.map(usuario => criarResultado(usuario))
@@ -384,29 +478,37 @@ async function pesquisarJogadores(termo) {
             return;
         }
 
-        searchResults.replaceChildren();
+        const resultadosValidos = resultados.filter(Boolean);
 
-        if (!resultados.length) {
-            mostrarMensagemBusca("Nenhum jogador encontrado.");
+        if (!resultadosValidos.length) {
+            mostrarMensagemBusca(
+                "Não foi possível verificar os jogadores encontrados."
+            );
             return;
         }
 
-        resultados.forEach(resultado => {
+        searchResults.replaceChildren();
+
+        resultadosValidos.forEach(resultado => {
             searchResults.appendChild(resultado);
         });
 
         searchResults.classList.add("visible");
 
     } catch (error) {
-        console.error("Erro na busca:", error);
+        console.error("Erro na busca de jogadores:", error);
 
         if (numeroBusca === ultimaBusca) {
             mostrarMensagemBusca(
-                "Não foi possível pesquisar. Verifique as regras do Firestore."
+                "Não foi possível pesquisar. Verifique sua conexão e as regras do Firestore."
             );
         }
     }
 }
+
+/* =========================================
+   EVENTOS DA BUSCA
+========================================= */
 
 if (searchInput && searchResults) {
     searchInput.addEventListener("input", () => {
@@ -416,12 +518,14 @@ if (searchInput && searchResults) {
 
         temporizadorBusca = setTimeout(() => {
             pesquisarJogadores(termo);
-        }, 300);
+        }, 350);
     });
 
     searchInput.addEventListener("focus", () => {
-        if (searchInput.value.trim().length >= 2) {
-            pesquisarJogadores(searchInput.value.trim());
+        const termo = searchInput.value.trim();
+
+        if (termo.length >= 2) {
+            pesquisarJogadores(termo);
         }
     });
 
@@ -430,9 +534,18 @@ if (searchInput && searchResults) {
             searchResults.classList.remove("visible");
         }
     });
+
+    searchInput.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            searchResults.classList.remove("visible");
+            searchInput.blur();
+        }
+    });
 }
 
-// TEMA CLARO E ESCURO
+/* =========================================
+   TEMA CLARO E ESCURO
+========================================= */
 
 function atualizarBotaoTema() {
     if (!themeToggle) return;
@@ -444,24 +557,39 @@ function atualizarBotaoTema() {
         : "☀️ Modo claro";
 }
 
-const temaSalvo = localStorage.getItem("tema");
+function carregarTemaSalvo() {
+    try {
+        const temaSalvo = localStorage.getItem("tema");
 
-if (temaSalvo === "claro") {
-    document.body.classList.add("light-mode");
+        if (temaSalvo === "claro") {
+            document.body.classList.add("light-mode");
+        }
+    } catch (error) {
+        console.warn("Não foi possível recuperar o tema salvo:", error);
+    }
+
+    atualizarBotaoTema();
 }
 
-atualizarBotaoTema();
+function alternarTema() {
+    document.body.classList.toggle("light-mode");
+
+    const temaAtual = document.body.classList.contains("light-mode")
+        ? "claro"
+        : "escuro";
+
+    try {
+        localStorage.setItem("tema", temaAtual);
+    } catch (error) {
+        console.warn("Não foi possível salvar a preferência de tema:", error);
+    }
+
+    atualizarBotaoTema();
+}
+
+carregarTemaSalvo();
 
 if (themeToggle) {
-    themeToggle.addEventListener("click", () => {
-        document.body.classList.toggle("light-mode");
-
-        const temaAtual = document.body.classList.contains("light-mode")
-            ? "claro"
-            : "escuro";
-
-        localStorage.setItem("tema", temaAtual);
-
-        atualizarBotaoTema();
-    });
+    themeToggle.addEventListener("click", alternarTema);
 }
+

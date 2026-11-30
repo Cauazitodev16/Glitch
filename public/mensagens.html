@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -68,20 +69,15 @@
         </header>
 
         <section class="chat-container">
-
             <aside class="chat-sidebar">
                 <div class="chat-sidebar-header">
                     <h2>Conversas</h2>
                 </div>
 
                 <div class="user-search">
-                    <input
-                        type="search"
-                        id="userSearch"
+                    <input type="search" id="userSearch"
                         placeholder="Buscar jogadores..."
-                        autocomplete="off"
-                        maxlength="40"
-                    >
+                        autocomplete="off" maxlength="40">
                     <div id="searchResults" class="search-results"></div>
                 </div>
 
@@ -91,7 +87,6 @@
             </aside>
 
             <section class="chat-main">
-
                 <div id="chatEmpty" class="chat-empty">
                     <div class="empty-icon">
                         <svg viewBox="0 0 24 24">
@@ -99,20 +94,15 @@
                             <path d="M8 10h8M8 14h5"/>
                         </svg>
                     </div>
-
                     <h2>Suas conversas</h2>
                     <p>Escolha um jogador ou pesquise alguém para começar a conversar.</p>
                 </div>
 
                 <div id="chatActive" class="chat-active" hidden>
-
                     <header class="chat-header">
-                        <button
-                            type="button"
-                            id="backToConversations"
+                        <button type="button" id="backToConversations"
                             class="back-to-conversations"
-                            aria-label="Voltar para conversas"
-                        >
+                            aria-label="Voltar para conversas">
                             <svg viewBox="0 0 24 24">
                                 <path d="m15 18-6-6 6-6"/>
                             </svg>
@@ -120,23 +110,37 @@
 
                         <img id="chatAvatar" src="" alt="Foto do jogador">
 
-                        <div>
+                        <div class="chat-player-info">
                             <h2 id="chatName">Jogador</h2>
                             <span>Conversa privada</span>
                         </div>
+
+                        <div class="call-actions">
+                            <button type="button" id="audioCallBtn"
+                                class="call-btn" title="Chamada de áudio"
+                                aria-label="Chamada de áudio">
+                                <svg viewBox="0 0 24 24">
+                                    <path d="M5 3h4l2 5-2.5 1.5a14 14 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2Z"/>
+                                </svg>
+                            </button>
+
+                            <button type="button" id="videoCallBtn"
+                                class="call-btn" title="Chamada de vídeo"
+                                aria-label="Chamada de vídeo">
+                                <svg viewBox="0 0 24 24">
+                                    <rect x="3" y="6" width="13" height="12" rx="2"/>
+                                    <path d="m16 10 5-3v10l-5-3"/>
+                                </svg>
+                            </button>
+                        </div>
                     </header>
 
-                    <div
-                        id="blockedNotice"
-                        class="blocked-notice"
-                        role="status"
-                        hidden
-                    >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <div id="blockedNotice" class="blocked-notice"
+                        role="status" hidden>
+                        <svg viewBox="0 0 24 24">
                             <circle cx="12" cy="12" r="9"/>
                             <path d="m5.6 5.6 12.8 12.8"/>
                         </svg>
-
                         <div>
                             <strong>Conversa indisponível</strong>
                             <p>Não é possível trocar mensagens nesta conversa no momento.</p>
@@ -148,16 +152,12 @@
                     </div>
 
                     <form id="messageForm" class="message-form">
-                        <input
-                            type="text"
-                            id="messageInput"
+                        <input type="text" id="messageInput"
                             placeholder="Escreva sua mensagem..."
-                            maxlength="2000"
-                            autocomplete="off"
-                            required
-                        >
+                            maxlength="2000" autocomplete="off" required>
 
-                        <button type="submit" id="sendMessageBtn" aria-label="Enviar mensagem">
+                        <button type="submit" id="sendMessageBtn"
+                            aria-label="Enviar mensagem">
                             <svg viewBox="0 0 24 24">
                                 <path d="m22 2-7 20-4-9-9-4z"/>
                                 <path d="M22 2 11 13"/>
@@ -165,12 +165,102 @@
                         </button>
                     </form>
 
-                    <p id="messageStatus" class="message-status" aria-live="polite"></p>
+                    <p id="messageStatus" class="message-status"
+                        aria-live="polite"></p>
                 </div>
             </section>
-
         </section>
     </main>
+
+    <!-- Janela da chamada -->
+    <section id="callOverlay" class="call-overlay"
+        role="dialog" aria-modal="true" hidden>
+        <div class="call-window">
+            <header class="call-header">
+                <h2 id="callTitle">Chamada</h2>
+                <p id="callStatus">Conectando...</p>
+            </header>
+
+            <div class="call-videos">
+                <video id="remoteScreenVideo" autoplay playsinline></video>
+                <video id="remoteVideo" autoplay playsinline></video>
+                <video id="localVideo" autoplay muted playsinline></video>
+
+                <div id="callAudioAvatar" hidden>
+                    <img id="callAvatarPhoto"
+                        class="call-avatar-photo"
+                        alt="Foto do jogador" hidden>
+
+                    <div id="callAvatarFallback"
+                        class="call-avatar-fallback">
+                        <svg viewBox="0 0 24 24">
+                            <circle cx="12" cy="8" r="4"/>
+                            <path d="M4 21a8 8 0 0 1 16 0"/>
+                        </svg>
+                    </div>
+
+                    <h3 id="callParticipantName">Jogador</h3>
+                    <p id="callCameraStatus">Câmera desligada</p>
+                </div>
+            </div>
+
+            <div class="call-controls">
+                <button type="button" id="toggleMicrophoneBtn"
+                    class="call-control-btn" title="Microfone"
+                    aria-label="Ativar ou desativar microfone">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="9" y="2" width="6" height="12" rx="3"/>
+                        <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>
+                    </svg>
+                </button>
+
+                <button type="button" id="toggleCameraBtn"
+                    class="call-control-btn" title="Câmera"
+                    aria-label="Ativar ou desativar câmera">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="3" y="6" width="13" height="12" rx="2"/>
+                        <path d="m16 10 5-3v10l-5-3"/>
+                    </svg>
+                </button>
+
+                <button type="button" id="shareScreenBtn"
+                    class="call-control-btn" title="Compartilhar tela"
+                    aria-label="Compartilhar tela">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="14" rx="2"/>
+                        <path d="M8 21h8M12 17v4M8 10l4-4 4 4M12 6v7"/>
+                    </svg>
+                </button>
+
+                <button type="button" id="endCallBtn"
+                    class="call-control-btn end-call-btn"
+                    title="Encerrar chamada"
+                    aria-label="Encerrar chamada">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M3 15a15 15 0 0 1 18 0l-3 4-4-2v-3a10 10 0 0 0-4 0v3l-4 2-3-4Z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Chamada recebida -->
+    <section id="incomingCallOverlay"
+        class="incoming-call-overlay"
+        role="dialog" aria-modal="true" hidden>
+        <div class="incoming-call-window">
+            <h2>Chamada recebida</h2>
+            <p id="incomingCallerName">Jogador</p>
+            <p id="incomingCallType">Chamada de vídeo</p>
+
+            <div class="incoming-call-actions">
+                <button type="button" id="acceptCallBtn">Aceitar</button>
+                <button type="button" id="rejectCallBtn">Recusar</button>
+            </div>
+        </div>
+    </section>
+
+    <audio id="remoteAudio" autoplay></audio>
 
     <script type="module" src="js/mensagens.js"></script>
 </body>
