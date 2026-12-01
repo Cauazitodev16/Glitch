@@ -21,6 +21,7 @@ import {
     writeBatch
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
+// CONFIGURAÇÃO FIREBASE
 const firebaseConfig = {
     apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjt0g",
     authDomain: "meetq-9b370.firebaseapp.com",
@@ -43,7 +44,7 @@ let perfilCarregado = false;
 
 const $ = (seletor) => document.querySelector(seletor);
 
-// MENSAGENS DE AVISO
+// MENSAGENS
 function mensagem(seletor, texto) {
     const elemento = $(seletor);
 
@@ -77,7 +78,7 @@ function imagemSegura(url) {
     }
 }
 
-// REFERÊNCIAS DO FIRESTORE
+// REFERÊNCIAS FIRESTORE
 function referenciaPerfil() {
     return doc(db, "users", usuarioAtual.uid);
 }
@@ -86,8 +87,7 @@ function referenciaPublica() {
     return doc(db, "publicUsers", usuarioAtual.uid);
 }
 
-// DADOS QUE OUTROS JOGADORES PODEM VER
-// Nunca colocar email ou informações privadas aqui.
+// MONTAR DADOS PÚBLICOS
 function montarDadosPublicos(dados) {
     const nome = dados.name || "Jogador";
 
@@ -129,7 +129,7 @@ function montarDadosPublicos(dados) {
     };
 }
 
-// SALVAR PERFIL PRIVADO E SINCRONIZAR PERFIL PÚBLICO
+// SALVAR PERFIL PRIVADO E PÚBLICO
 async function salvarDados(dados) {
     if (!usuarioAtual || !dadosPerfil) {
         throw new Error("Perfil ainda não carregado.");
@@ -145,20 +145,57 @@ async function salvarDados(dados) {
 
     const dadosPublicos = montarDadosPublicos(novosDados);
 
-    const batch = writeBatch(db);
+    // PRIMEIRO: SALVAR PERFIL PRIVADO
+    try {
+        await setDoc(
+            perfilRef,
+            dados,
+            { merge: true }
+        );
 
-    batch.update(perfilRef, dados);
+        console.log("Perfil privado salvo com sucesso.");
 
-    batch.set(publicoRef, dadosPublicos, {
-        merge: true
-    });
+    } catch (erro) {
+        console.error("ERRO AO SALVAR PERFIL PRIVADO");
+        console.error("Código:", erro.code);
+        console.error("Mensagem:", erro.message);
 
-    await batch.commit();
+        throw erro;
+    }
+
+    // SEGUNDO: VERIFICAR E SALVAR PERFIL PÚBLICO
+    try {
+        const publicoAtual = await getDoc(publicoRef);
+
+        if (
+            publicoAtual.exists() &&
+            publicoAtual.data().uid !== usuarioAtual.uid
+        ) {
+            throw new Error(
+                "O UID do documento público não corresponde ao usuário autenticado."
+            );
+        }
+
+        await setDoc(
+            publicoRef,
+            dadosPublicos,
+            { merge: true }
+        );
+
+        console.log("Perfil público sincronizado com sucesso.");
+
+    } catch (erro) {
+        console.error("ERRO AO SALVAR PERFIL PÚBLICO");
+        console.error("Código:", erro.code);
+        console.error("Mensagem:", erro.message);
+
+        throw erro;
+    }
 
     Object.assign(dadosPerfil, dados);
 }
 
-// CRIAR OU CARREGAR PERFIL
+// CARREGAR PERFIL
 async function carregarPerfil(user) {
     const perfilRef = doc(db, "users", user.uid);
     const publicoRef = doc(db, "publicUsers", user.uid);
@@ -167,21 +204,27 @@ async function carregarPerfil(user) {
 
     if (resultado.exists()) {
         dadosPerfil = resultado.data();
+
     } else {
         dadosPerfil = {
             uid: user.uid,
             name: user.displayName || "Jogador",
             email: user.email || "",
+
             bio: "",
             about: "",
+
             photoURL: user.photoURL || "",
             coverURL: "",
+
             status: "offline",
             platform: "",
             accentColor: "#ff7a18",
+
             favoriteGames: [],
             badges: [],
             posts: [],
+
             postsCount: 0,
             friendsCount: 0,
             eventsCount: 0
@@ -200,12 +243,8 @@ async function carregarPerfil(user) {
         await batch.commit();
     }
 
-    // Sincroniza perfis antigos e mantém os dados públicos atualizados.
-    await setDoc(
-        publicoRef,
-        montarDadosPublicos(dadosPerfil),
-        { merge: true }
-    );
+    // NÃO FAZER SINCRONIZAÇÃO AUTOMÁTICA AQUI.
+    // A sincronização acontece em salvarDados().
 
     renderizarPerfil();
 
@@ -293,12 +332,14 @@ function renderizarPerfil() {
 
             img.onerror = () => {
                 avatar.replaceChildren();
+
                 avatar.textContent = obterIniciais(
                     dadosPerfil.name
                 );
             };
 
             avatar.appendChild(img);
+
         } else {
             avatar.textContent = obterIniciais(
                 dadosPerfil.name
@@ -361,7 +402,7 @@ function obterIniciais(nome) {
     ).toUpperCase();
 }
 
-// EDITAR PERFIL
+// MODAL DE EDIÇÃO
 const profileEditModal = $("#profileEditModal");
 
 function abrirModalPerfil() {
@@ -386,13 +427,19 @@ function fecharModalPerfil() {
     document.body.classList.remove("modal-open");
 }
 
-$("#editProfileBtn")?.addEventListener("click", abrirModalPerfil);
+$("#editProfileBtn")?.addEventListener(
+    "click",
+    abrirModalPerfil
+);
 
 document.querySelectorAll("[data-close-modal]").forEach((botao) => {
     botao.addEventListener("click", fecharModalPerfil);
 });
 
-$("#cancelProfileEdit")?.addEventListener("click", fecharModalPerfil);
+$("#cancelProfileEdit")?.addEventListener(
+    "click",
+    fecharModalPerfil
+);
 
 document.addEventListener("keydown", (evento) => {
     if (
@@ -404,18 +451,25 @@ document.addEventListener("keydown", (evento) => {
     }
 });
 
+// SALVAR EDIÇÃO DO PERFIL
 $("#saveProfileEdit")?.addEventListener("click", async () => {
     if (!dadosPerfil) return;
 
-    const nome = $("#editNameInput")?.value.trim() || "Jogador";
-    const bio = $("#editBioInput")?.value.trim() || "";
-    const sobre = $("#editAboutInput")?.value.trim() || "";
+    const nome =
+        $("#editNameInput")?.value.trim() || "Jogador";
+
+    const bio =
+        $("#editBioInput")?.value.trim() || "";
+
+    const sobre =
+        $("#editAboutInput")?.value.trim() || "";
 
     if (nome.length > 40) {
         mensagem(
             "#profileEditMessage",
             "O nome deve ter no máximo 40 caracteres."
         );
+
         return;
     }
 
@@ -424,6 +478,7 @@ $("#saveProfileEdit")?.addEventListener("click", async () => {
             "#profileEditMessage",
             "A biografia deve ter no máximo 160 caracteres."
         );
+
         return;
     }
 
@@ -441,6 +496,7 @@ $("#saveProfileEdit")?.addEventListener("click", async () => {
 
         renderizarPerfil();
         fecharModalPerfil();
+
     } catch (erro) {
         console.error(erro);
 
@@ -448,6 +504,7 @@ $("#saveProfileEdit")?.addEventListener("click", async () => {
             "#profileEditMessage",
             "Não foi possível salvar seu perfil. Tente novamente."
         );
+
     } finally {
         botaoSalvar.disabled = false;
         botaoSalvar.textContent = "Salvar alterações";
@@ -465,6 +522,7 @@ $("#previewPhotoBtn")?.addEventListener("click", () => {
             "#photoMessage",
             "Insira um link HTTPS válido."
         );
+
         return;
     }
 
@@ -488,6 +546,7 @@ $("#savePhotoBtn")?.addEventListener("click", async () => {
             "#photoMessage",
             "Insira um link HTTPS válido."
         );
+
         return;
     }
 
@@ -502,6 +561,7 @@ $("#savePhotoBtn")?.addEventListener("click", async () => {
             "#photoMessage",
             "Foto salva e sincronizada com as mensagens!"
         );
+
     } catch (erro) {
         console.error(erro);
 
@@ -523,6 +583,7 @@ $("#previewCoverBtn")?.addEventListener("click", () => {
             "#coverMessage",
             "Insira um link HTTPS válido."
         );
+
         return;
     }
 
@@ -546,6 +607,7 @@ $("#saveCoverBtn")?.addEventListener("click", async () => {
             "#coverMessage",
             "Insira um link HTTPS válido."
         );
+
         return;
     }
 
@@ -560,6 +622,7 @@ $("#saveCoverBtn")?.addEventListener("click", async () => {
             "#coverMessage",
             "Capa salva com sucesso!"
         );
+
     } catch (erro) {
         console.error(erro);
 
@@ -572,8 +635,12 @@ $("#saveCoverBtn")?.addEventListener("click", async () => {
 
 // PREFERÊNCIAS
 $("#savePreferencesBtn")?.addEventListener("click", async () => {
-    const status = $("#statusSelect")?.value || "offline";
-    const platform = $("#platformSelect")?.value || "";
+    const status =
+        $("#statusSelect")?.value || "offline";
+
+    const platform =
+        $("#platformSelect")?.value || "";
+
     const accentColor =
         $("#accentColor")?.value || "#ff7a18";
 
@@ -582,6 +649,7 @@ $("#savePreferencesBtn")?.addEventListener("click", async () => {
             "#preferencesMessage",
             "Selecione um status válido."
         );
+
         return;
     }
 
@@ -590,6 +658,7 @@ $("#savePreferencesBtn")?.addEventListener("click", async () => {
             "#preferencesMessage",
             "Selecione uma cor válida."
         );
+
         return;
     }
 
@@ -611,6 +680,7 @@ $("#savePreferencesBtn")?.addEventListener("click", async () => {
             "#preferencesMessage",
             "Preferências salvas e sincronizadas!"
         );
+
     } catch (erro) {
         console.error(erro);
 
@@ -665,6 +735,7 @@ function renderizarJogos() {
             };
 
             card.appendChild(img);
+
         } else {
             card.appendChild(criarPlaceholderJogo());
         }
@@ -705,6 +776,7 @@ function criarPlaceholderJogo() {
     return placeholder;
 }
 
+// ADICIONAR JOGO
 $("#addGameBtn")?.addEventListener("click", async () => {
     if (!dadosPerfil) return;
 
@@ -718,6 +790,7 @@ $("#addGameBtn")?.addEventListener("click", async () => {
             "#gamesMessage",
             "Digite o nome do jogo."
         );
+
         return;
     }
 
@@ -729,6 +802,7 @@ $("#addGameBtn")?.addEventListener("click", async () => {
             "#gamesMessage",
             "O link da imagem precisa ser HTTPS."
         );
+
         return;
     }
 
@@ -755,6 +829,7 @@ $("#addGameBtn")?.addEventListener("click", async () => {
             "#gamesMessage",
             "Jogo adicionado!"
         );
+
     } catch (erro) {
         console.error(erro);
 
@@ -765,6 +840,7 @@ $("#addGameBtn")?.addEventListener("click", async () => {
     }
 });
 
+// REMOVER JOGO
 async function removerJogo(indice) {
     const jogos = [
         ...(dadosPerfil.favoriteGames || [])
@@ -783,6 +859,7 @@ async function removerJogo(indice) {
             "#gamesMessage",
             "Jogo removido."
         );
+
     } catch (erro) {
         console.error(erro);
 
@@ -836,12 +913,15 @@ function renderizarEmblemas() {
         const emblema = document.createElement("span");
 
         emblema.className = "badge-display-item";
-        emblema.textContent = nomesEmblemas[codigo] || codigo;
+
+        emblema.textContent =
+            nomesEmblemas[codigo] || codigo;
 
         exibicao.appendChild(emblema);
     });
 }
 
+// SALVAR EMBLEMAS
 $("#saveBadgesBtn")?.addEventListener("click", async () => {
     const badges = Array.from(
         document.querySelectorAll(
@@ -860,6 +940,7 @@ $("#saveBadgesBtn")?.addEventListener("click", async () => {
             "#badgesMessage",
             "Emblemas salvos!"
         );
+
     } catch (erro) {
         console.error(erro);
 
@@ -933,10 +1014,12 @@ function renderizarPublicacoes() {
     });
 }
 
+// CRIAR PUBLICAÇÃO
 $("#publishPostBtn")?.addEventListener("click", async () => {
     if (!dadosPerfil) return;
 
-    const textoPost = $("#postTextInput")?.value.trim();
+    const textoPost =
+        $("#postTextInput")?.value.trim();
 
     const imagemInformada =
         $("#postImageInput")?.value.trim();
@@ -946,6 +1029,7 @@ $("#publishPostBtn")?.addEventListener("click", async () => {
             "#postMessage",
             "Escreva algo ou adicione um link de imagem."
         );
+
         return;
     }
 
@@ -957,6 +1041,7 @@ $("#publishPostBtn")?.addEventListener("click", async () => {
             "#postMessage",
             "O link da imagem precisa ser HTTPS."
         );
+
         return;
     }
 
@@ -991,8 +1076,9 @@ $("#publishPostBtn")?.addEventListener("click", async () => {
             "#postMessage",
             "Publicação criada!"
         );
+
     } catch (erro) {
-        console.error(erro);
+        console.error("ERRO AO PUBLICAR:", erro);
 
         mensagem(
             "#postMessage",
@@ -1023,7 +1109,8 @@ function aplicarTema(tema) {
     }
 }
 
-const temaSalvo = localStorage.getItem("tema") || "dark";
+const temaSalvo =
+    localStorage.getItem("tema") || "dark";
 
 aplicarTema(temaSalvo);
 
@@ -1048,6 +1135,7 @@ $("#logoutBtn")?.addEventListener("click", async () => {
         await signOut(auth);
 
         window.location.replace("index.html");
+
     } catch (erro) {
         console.error(erro);
 
@@ -1076,17 +1164,19 @@ async function iniciarAutenticacao() {
 
             try {
                 await carregarPerfil(user);
+
             } catch (erro) {
                 console.error(
-                    "Erro ao carregar ou sincronizar perfil:",
+                    "Erro ao carregar perfil:",
                     erro
                 );
 
                 alert(
-                    "Não foi possível carregar ou sincronizar seu perfil. Verifique as regras do Firestore."
+                    "Não foi possível carregar seu perfil. Verifique as regras do Firestore."
                 );
             }
         });
+
     } catch (erro) {
         console.error(
             "Erro ao iniciar autenticação:",
