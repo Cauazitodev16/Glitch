@@ -62,6 +62,7 @@ const usernameElement = $("#username");
 const totalUsersElement = $("#totalUsers");
 const totalLobbiesElement = $("#totalLobbies");
 const totalEventsElement = $("#totalEvents");
+const homeEventList = $("#homeEventList");
 
 /* =========================================
    VARIÁVEIS
@@ -246,7 +247,6 @@ onAuthStateChanged(auth, async user => {
 
     usuarioAtual = user;
 
-    // Inicia as notificações somente após confirmar o login.
     iniciarNotificacoes(user);
 
     try {
@@ -256,6 +256,7 @@ onAuthStateChanged(auth, async user => {
     }
 
     carregarEstatisticas();
+    carregarEventosHome();
 });
 
 async function carregarPerfilUsuario(user) {
@@ -498,8 +499,6 @@ async function abrirNotificacao(notificacao) {
             });
         }
 
-        // Se a notificação for de uma conversa,
-        // abre a conversa correspondente.
         if (notificacao.conversationId) {
             window.location.href =
                 `mensagens.html?conversation=${encodeURIComponent(
@@ -901,4 +900,159 @@ carregarTemaSalvo();
 
 if (themeToggle) {
     themeToggle.addEventListener("click", alternarTema);
+}
+
+/* =========================================
+   EVENTOS EM DESTAQUE NA HOME
+========================================= */
+
+const nomesJogosHome = {
+    valorant: "Valorant",
+    cs2: "Counter-Strike 2",
+    "rocket-league": "Rocket League",
+    minecraft: "Minecraft",
+    outro: "Outro jogo"
+};
+
+const nomesCategoriasHome = {
+    tournament: "Campeonato",
+    meetup: "Encontro de jogadores",
+    community: "Atividade comunitária",
+    other: "Outro"
+};
+
+function numeroDataEventoHome(data) {
+    if (!data) return 0;
+
+    if (typeof data.toMillis === "function") {
+        return data.toMillis();
+    }
+
+    if (typeof data.seconds === "number") {
+        return data.seconds * 1000;
+    }
+
+    return 0;
+}
+
+function dataEventoHome(data) {
+    const numero = numeroDataEventoHome(data);
+
+    if (!numero) return "Data a confirmar";
+
+    return new Date(numero).toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+}
+
+function mostrarEstadoEventosHome(mensagem) {
+    if (!homeEventList) return;
+
+    const estado = document.createElement("div");
+    estado.className = "events-home-message";
+    estado.textContent = mensagem;
+    homeEventList.replaceChildren(estado);
+}
+
+function criarCardEventoHome(evento) {
+    const card = document.createElement("a");
+
+    card.className = "home-event-card";
+    card.href = "eventos.html";
+
+    card.setAttribute(
+        "aria-label",
+        `Ver evento ${evento.title || "sem nome"}`
+    );
+
+    const topo = document.createElement("div");
+    topo.className = "home-event-top";
+
+    const jogo = document.createElement("span");
+    jogo.className = "home-event-game";
+    jogo.textContent = nomesJogosHome[evento.game] || "Outro jogo";
+
+    const categoria = document.createElement("span");
+    categoria.className = "home-event-category";
+    categoria.textContent =
+        nomesCategoriasHome[evento.category] || "Outro";
+
+    topo.append(jogo, categoria);
+
+    const titulo = document.createElement("h3");
+    titulo.textContent = evento.title || "Evento sem título";
+
+    const descricao = document.createElement("p");
+    descricao.className = "home-event-description";
+    descricao.textContent = evento.description || "Sem descrição.";
+
+    const rodape = document.createElement("div");
+    rodape.className = "home-event-footer";
+
+    const data = document.createElement("span");
+    data.className = "home-event-date";
+    data.textContent = `◷ ${dataEventoHome(evento.eventDate)}`;
+
+    const acao = document.createElement("span");
+    acao.className = "home-event-action";
+    acao.textContent = "Ver evento →";
+
+    rodape.append(data, acao);
+    card.append(topo, titulo, descricao, rodape);
+
+    return card;
+}
+
+async function carregarEventosHome() {
+    if (!homeEventList) return;
+
+    mostrarEstadoEventosHome("Carregando eventos...");
+
+    try {
+        const consulta = query(
+            collection(db, "events"),
+            orderBy("eventDate", "asc"),
+            limit(30)
+        );
+
+        const resultado = await getDocs(consulta);
+        const agora = Date.now();
+
+        const eventosFuturos = resultado.docs
+            .map(documento => ({
+                id: documento.id,
+                ...documento.data()
+            }))
+            .filter(evento => {
+                const data = numeroDataEventoHome(evento.eventDate);
+
+                return evento.status !== "cancelled" && data > agora;
+            })
+            .slice(0, 4);
+
+        if (!eventosFuturos.length) {
+            mostrarEstadoEventosHome(
+                "Ainda não há eventos futuros publicados. " +
+                "Que tal criar o primeiro? Acesse a página de eventos."
+            );
+            return;
+        }
+
+        homeEventList.replaceChildren();
+
+        eventosFuturos.forEach(evento => {
+            homeEventList.appendChild(criarCardEventoHome(evento));
+        });
+
+    } catch (error) {
+        console.error("Erro ao carregar eventos da Home:", error);
+
+        mostrarEstadoEventosHome(
+            "Não foi possível carregar os eventos agora. " +
+            "Acesse a página de eventos para tentar novamente."
+        );
+    }
 }

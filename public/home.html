@@ -8,6 +8,10 @@
     <link rel="stylesheet" href="css/home.css">
 
     <style>
+        /* =====================================
+           NAVEGAÇÃO E BUSCA
+        ===================================== */
+
         .sidebar .nav-icon {
             width: 44px;
             height: 44px;
@@ -148,16 +152,15 @@
             stroke-linejoin: round;
         }
 
-        /* NOTIFICAÇÕES */
+        /* =====================================
+           NOTIFICAÇÕES
+        ===================================== */
 
         .notification-trigger {
             cursor: pointer;
             border: none;
             background: transparent;
             font: inherit;
-        }
-
-        .notification-trigger {
             position: relative;
         }
 
@@ -341,6 +344,317 @@
             margin-bottom: 10px;
         }
 
+        /* =====================================
+           NOVA APRESENTAÇÃO DA HOME
+        ===================================== */
+
+        .home-hero {
+            position: relative;
+            isolation: isolate;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 30px;
+            min-height: 245px;
+            padding: 35px 40px;
+            margin-top: 24px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 122, 24, .2);
+            border-radius: 20px;
+            background:
+                radial-gradient(
+                    circle at 85% 45%,
+                    rgba(255, 122, 24, .19),
+                    transparent 34%
+                ),
+                linear-gradient(115deg, #211b18, #17171d 70%);
+        }
+
+        .home-hero::before {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            width: 260px;
+            height: 260px;
+            right: 7%;
+            top: -100px;
+            border: 1px solid rgba(255, 122, 24, .15);
+            border-radius: 50%;
+            box-shadow:
+                0 0 0 30px rgba(255, 122, 24, .025),
+                0 0 0 65px rgba(255, 122, 24, .02);
+        }
+
+        .home-hero-content {
+            max-width: 590px;
+        }
+
+        .home-hero-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 17px;
+            color: #ff9a50;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        .home-hero-label::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ff7a18;
+            box-shadow: 0 0 12px rgba(255, 122, 24, .7);
+        }
+
+        .home-hero h2 {
+            margin: 0 0 13px;
+            color: #fff;
+            font-size: clamp(25px, 3vw, 37px);
+            line-height: 1.17;
+            font-weight: 800;
+            letter-spacing: -.8px;
+        }
+
+        .home-hero h2 span {
+            color: #ff8730;
+        }
+
+        .home-hero-description {
+            max-width: 490px;
+            margin: 0;
+            color: #aaa6a4;
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .home-hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 11px;
+            margin-top: 24px;
+        }
+
+        .home-hero-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            min-height: 43px;
+            padding: 0 17px;
+            border-radius: 9px;
+            font-size: 12px;
+            font-weight: 800;
+            text-decoration: none;
+            transition: .2s ease;
+        }
+
+        .home-hero-button.primary {
+            background: #ff7a18;
+            color: #171717;
+            border: 1px solid #ff7a18;
+        }
+
+        .home-hero-button.primary:hover {
+            background: #ff9446;
+            border-color: #ff9446;
+            transform: translateY(-2px);
+        }
+
+        .home-hero-button.secondary {
+            background: rgba(255,255,255,.04);
+            color: #eee;
+            border: 1px solid rgba(255,255,255,.16);
+        }
+
+        .home-hero-button.secondary:hover {
+            background: rgba(255,255,255,.09);
+            border-color: rgba(255,255,255,.3);
+            transform: translateY(-2px);
+        }
+
+        .home-hero-symbol {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            width: 170px;
+            height: 170px;
+            margin-right: 30px;
+            border: 1px solid rgba(255, 122, 24, .25);
+            border-radius: 38px;
+            background: linear-gradient(
+                145deg,
+                rgba(255,122,24,.14),
+                rgba(255,122,24,.025)
+            );
+            transform: rotate(-8deg);
+        }
+
+        .home-hero-symbol span {
+            color: #ff8730;
+            font-size: 76px;
+            font-weight: 900;
+            text-shadow: 0 0 35px rgba(255,122,24,.3);
+            transform: rotate(8deg);
+        }
+
+        .home-hero-symbol::after {
+            content: "";
+            position: absolute;
+            inset: 13px;
+            border: 1px solid rgba(255,255,255,.08);
+            border-radius: 29px;
+        }
+
+        /* =====================================
+           EVENTOS - IDENTIDADE ROXA
+        ===================================== */
+
+        .events {
+            margin-top: 35px;
+        }
+
+        .events-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .events-heading h2 {
+            margin: 0;
+        }
+
+        .all-events-link {
+            color: #b78aff;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: color .2s ease;
+        }
+
+        .all-events-link:hover {
+            color: #d0b2ff;
+        }
+
+        .event-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .home-event-card {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            padding: 18px;
+            border: 1px solid rgba(169, 119, 255, .19);
+            border-radius: 14px;
+            background: linear-gradient(145deg, #211d2b, #191720);
+            color: #f5f5f7;
+            text-decoration: none;
+            transition: transform .2s ease, border-color .2s ease,
+                        background .2s ease;
+        }
+
+        .home-event-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(169, 119, 255, .55);
+            background: linear-gradient(145deg, #292236, #1d1925);
+        }
+
+        .home-event-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .home-event-game {
+            color: #c3a0ff;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: .7px;
+            text-transform: uppercase;
+        }
+
+        .home-event-category {
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: rgba(169,119,255,.13);
+            color: #cdb0ff;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+        .home-event-card h3 {
+            margin: 0 0 8px;
+            color: #fff;
+            font-size: 17px;
+            line-height: 1.35;
+        }
+
+        .home-event-description {
+            display: -webkit-box;
+            overflow: hidden;
+            margin: 0 0 16px;
+            color: #aaa;
+            font-size: 12px;
+            line-height: 1.5;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+
+        .home-event-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: auto;
+            padding-top: 13px;
+            border-top: 1px solid rgba(169,119,255,.13);
+        }
+
+        .home-event-date {
+            color: #c4c0ce;
+            font-size: 11px;
+        }
+
+        .home-event-action {
+            color: #c19aff;
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .events-home-message {
+            grid-column: 1 / -1;
+            padding: 28px 20px;
+            border: 1px dashed rgba(169,119,255,.35);
+            border-radius: 12px;
+            color: #aaa;
+            font-size: 13px;
+            line-height: 1.6;
+            text-align: center;
+        }
+
+        .events-home-message a {
+            color: #c19aff;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        /* =====================================
+           MODO CLARO
+        ===================================== */
+
         body.light-mode .search-results {
             background: #fff;
             border-color: #dedee5;
@@ -390,6 +704,75 @@
             color: #666;
         }
 
+        body.light-mode .home-hero {
+            background:
+                radial-gradient(
+                    circle at 85% 45%,
+                    rgba(255,122,24,.12),
+                    transparent 34%
+                ),
+                linear-gradient(115deg, #fff7f0, #fff 75%);
+            border-color: #f0d8c5;
+        }
+
+        body.light-mode .home-hero h2 {
+            color: #24212a;
+        }
+
+        body.light-mode .home-hero-description {
+            color: #68636a;
+        }
+
+        body.light-mode .home-hero-button.secondary {
+            color: #38313a;
+            border-color: #e2d6cd;
+            background: rgba(255,255,255,.7);
+        }
+
+        body.light-mode .home-event-card {
+            background: linear-gradient(145deg, #fff, #f8f5fc);
+            border-color: #e8def5;
+            color: #202027;
+        }
+
+        body.light-mode .home-event-card h3 {
+            color: #202027;
+        }
+
+        body.light-mode .home-event-description,
+        body.light-mode .home-event-date {
+            color: #666;
+        }
+
+        body.light-mode .home-event-footer {
+            border-color: #eee5f7;
+        }
+
+        body.light-mode .events-home-message {
+            border-color: #d9c9ef;
+            color: #666;
+        }
+
+        /* =====================================
+           RESPONSIVIDADE
+        ===================================== */
+
+        @media (max-width: 850px) {
+            .home-hero {
+                padding: 30px;
+            }
+
+            .home-hero-symbol {
+                width: 135px;
+                height: 135px;
+                margin-right: 5px;
+            }
+
+            .home-hero-symbol span {
+                font-size: 62px;
+            }
+        }
+
         @media (max-width: 600px) {
             .search-wrap {
                 width: 100%;
@@ -400,6 +783,50 @@
             .notification-panel {
                 right: -5px;
                 width: 340px;
+            }
+
+            .home-hero {
+                min-height: auto;
+                padding: 26px 22px;
+            }
+
+            .home-hero-symbol {
+                display: none;
+            }
+
+            .home-hero h2 {
+                font-size: 27px;
+            }
+
+            .home-hero-description {
+                font-size: 13px;
+            }
+
+            .home-hero-actions {
+                gap: 9px;
+            }
+
+            .home-hero-button {
+                flex: 1;
+                padding: 0 11px;
+                font-size: 11px;
+            }
+
+            .event-list {
+                grid-template-columns: 1fr;
+            }
+
+            .events-heading {
+                align-items: flex-start;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .home-hero-button,
+            .home-event-card,
+            .notification-panel {
+                animation: none;
+                transition: none;
             }
         }
     </style>
@@ -427,7 +854,6 @@
             </svg>
         </a>
 
-
         <a class="nav-icon" href="mensagens.html"
            aria-label="Mensagens" title="Mensagens">
             <svg viewBox="0 0 24 24">
@@ -436,23 +862,20 @@
             </svg>
         </a>
 
-        <!-- ACESSO À CENTRAL DE NOTIFICAÇÕES -->
-<a class="nav-icon"
-   href="notificacoes.html"
-   aria-label="Central de notificações"
-   title="Central de notificações">
-
-    <svg viewBox="0 0 24 24">
-        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
-    </svg>
-
-</a>
+        <a class="nav-icon"
+           href="notificacoes.html"
+           aria-label="Central de notificações"
+           title="Central de notificações">
+            <svg viewBox="0 0 24 24">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+            </svg>
+        </a>
 
         <a class="nav-icon" href="configuracoes.html"
            aria-label="Configurações" title="Configurações">
             <svg viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="3"/>
-                <path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2z"/>
+                <path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4a8 8 0 0 1 0 2z"/>
             </svg>
         </a>
 
@@ -494,7 +917,6 @@
 
             <div class="top-icons">
 
-                <!-- SINO DO CABEÇALHO -->
                 <button class="notification-trigger"
                         type="button"
                         aria-label="Notificações"
@@ -505,8 +927,6 @@
                     </svg>
                     <span class="notification-count"></span>
                 </button>
-
-        
 
                 <a href="mensagens.html"
                    aria-label="Mensagens" title="Mensagens">
@@ -526,7 +946,6 @@
 
             </div>
 
-            <!-- MINI ABA DE NOTIFICAÇÕES -->
             <div id="notificationPanel"
                  class="notification-panel"
                  aria-label="Painel de notificações"
@@ -550,6 +969,8 @@
             </div>
 
         </header>
+
+        <!-- BOAS-VINDAS E ESTATÍSTICAS -->
 
         <section class="welcome-section">
 
@@ -580,46 +1001,74 @@
                 </div>
             </div>
 
-            <div class="banner">
-                <h2>Torneio Valorant</h2>
-                <p>Hoje às 20h</p>
-                <button type="button">Participar</button>
+        </section>
+
+        <!-- APRESENTAÇÃO DO GLITCH -->
+
+        <section class="home-hero">
+
+            <div class="home-hero-content">
+
+                <span class="home-hero-label">
+                    Sua comunidade gamer
+                </span>
+
+                <h2>
+                    Mais que jogar.<br>
+                    <span>Conecte-se.</span>
+                </h2>
+
+                <p class="home-hero-description">
+                    Encontre outros jogadores, organize suas partidas
+                    e faça parte de uma comunidade feita para quem
+                    gosta de jogar.
+                </p>
+
+                <div class="home-hero-actions">
+
+                    <a href="lobbies.html"
+                       class="home-hero-button primary">
+                        Explorar lobbies
+                        <span>→</span>
+                    </a>
+
+                    <a href="mensagens.html"
+                       class="home-hero-button secondary">
+                        <span>✉</span>
+                        Ir para mensagens
+                    </a>
+
+                </div>
+
+            </div>
+
+            <div class="home-hero-symbol" aria-hidden="true">
+                <span>G</span>
             </div>
 
         </section>
 
-        <section class="events">
+        <!-- EVENTOS EM DESTAQUE -->
 
-            <h2>Eventos em destaque</h2>
+        <section class="events" id="homeEvents">
 
-            <div class="event-list">
+            <div class="events-heading">
+                <h2>Eventos em destaque</h2>
 
-                <div class="event-card">
-                    <img src="assets/valorant.png" alt="Valorant" class="event-image">
-                    <h3>Valorant Cup</h3>
-                    <button type="button">Ver</button>
-                </div>
-
-                <div class="event-card">
-                    <img src="assets/cs2.png" alt="Counter-Strike 2" class="event-image">
-                    <h3>CS2 Night</h3>
-                    <button type="button">Ver</button>
-                </div>
-
-                <div class="event-card">
-                    <img src="assets/rocket-league.png" alt="Rocket League" class="event-image">
-                    <h3>Rocket League</h3>
-                    <button type="button">Ver</button>
-                </div>
-
-                <div class="event-card">
-                    <img src="assets/minecraft.png" alt="Minecraft" class="event-image">
-                    <h3>Minecraft Build Battle</h3>
-                    <button type="button">Ver</button>
-                </div>
-
+                <a href="eventos.html" class="all-events-link">
+                    Ver todos os eventos →
+                </a>
             </div>
+
+            <div class="event-list" id="homeEventList">
+                <div class="events-home-message">
+                    Carregando eventos...
+                </div>
+            </div>
+
         </section>
+
+        <!-- FEED -->
 
         <section class="feed">
 

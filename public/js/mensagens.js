@@ -18,7 +18,6 @@ import {
     getDocs,
     setDoc,
     updateDoc,
-    addDoc,
     runTransaction,
     writeBatch,
     query,
@@ -63,6 +62,7 @@ const sendMessageBtn = document.getElementById("sendMessageBtn");
 const messageStatus = document.getElementById("messageStatus");
 const blockedNotice = document.getElementById("blockedNotice");
 const backToConversations = document.getElementById("backToConversations");
+
 const requestSection = document.getElementById("requestSection");
 const requestList = document.getElementById("requestList");
 const requestCount = document.getElementById("requestCount");
@@ -74,14 +74,56 @@ let publicPlayers = [];
 let conversations = [];
 let activeConversationId = null;
 let activePlayer = null;
+
 let unsubscribeConversations = null;
 let unsubscribeMessages = null;
+let unsubscribeRequests = null;
+
 let conversaIndisponivel = false;
 let bloqueioCache = new Map();
 let numeroRenderConversas = 0;
 let numeroPesquisa = 0;
-let unsubscribeRequests = null;
 
+// VERIFICAR ELEMENTOS OBRIGATÓRIOS
+function verificarElementos() {
+    const elementos = {
+        userSearch,
+        searchResults,
+        conversationList,
+        chatEmpty,
+        chatActive,
+        chatContainer,
+        chatAvatar,
+        chatName,
+        messagesList,
+        messageForm,
+        messageInput,
+        sendMessageBtn,
+        messageStatus,
+        blockedNotice,
+        backToConversations,
+        requestSection,
+        requestList,
+        requestCount
+    };
+
+    const faltando = Object.entries(elementos)
+        .filter(([, elemento]) => !elemento)
+        .map(([nome]) => nome);
+
+    if (faltando.length) {
+        console.error(
+            "Elementos não encontrados no HTML:",
+            faltando
+        );
+
+        return false;
+    }
+
+    return true;
+}
+
+// IMAGENS E AVATARES
 function imagemSegura(url) {
     if (typeof url !== "string" || !url.trim()) return "";
 
@@ -101,8 +143,6 @@ function fotoDoJogador(data = {}) {
     return imagemSegura(data.photoURL || "");
 }
 
-// Avatar padrão usa a inicial.
-// A silhueta branca é reservada a bloqueios confirmados.
 function criarAvatarData(nome = "Jogador", bloqueado = false) {
     let desenho;
 
@@ -149,11 +189,13 @@ function criarAvatar(url, nome, bloqueado = false) {
     return img;
 }
 
+// ERROS
 function erroDePermissao(error) {
     return error?.code === "permission-denied" ||
         error?.code === "unauthenticated";
 }
 
+// BLOQUEIOS
 async function usuarioBloqueado(uid, atualizar = false) {
     if (!currentUser || !uid) return false;
 
@@ -230,6 +272,7 @@ function liberarConversa() {
     }
 }
 
+// CARREGAR PERFIL
 async function carregarDadosDoUsuario() {
     const userSnap = await getDoc(
         doc(db, "users", currentUser.uid)
@@ -245,6 +288,7 @@ async function carregarDadosDoUsuario() {
     currentUserPhoto = fotoDoJogador(data);
 }
 
+// CARREGAR JOGADORES
 async function carregarJogadores() {
     const snapshot = await getDocs(collection(db, "publicUsers"));
 
@@ -256,6 +300,7 @@ async function carregarJogadores() {
         }));
 }
 
+// PESQUISAR JOGADORES
 async function pesquisarJogadores() {
     const pesquisaAtual = ++numeroPesquisa;
     const termo = userSearch.value.trim().toLocaleLowerCase("pt-BR");
@@ -333,11 +378,12 @@ async function pesquisarJogadores() {
     });
 }
 
+// ID ÚNICO DA CONVERSA
 function criarIdConversa(uid1, uid2) {
     return [uid1, uid2].sort().join("__");
 }
 
-
+// INICIAR CONVERSA OU ENVIAR SOLICITAÇÃO
 async function iniciarConversa(player) {
     if (!currentUser || !player?.uid || player.uid === currentUser.uid) {
         return;
@@ -358,7 +404,6 @@ async function iniciarConversa(player) {
     const requestRef = doc(db, "messageRequests", conversationId);
 
     try {
-        // Se já existe uma conversa, ela continua funcionando normalmente.
         const conversationSnap = await getDoc(conversationRef);
 
         if (conversationSnap.exists()) {
@@ -405,8 +450,6 @@ async function iniciarConversa(player) {
                 return "accepted";
             }
 
-            // Se a solicitação foi recusada, permite uma nova tentativa.
-            // Se o destinatário anterior iniciar agora, os papéis são invertidos.
             transaction.update(requestRef, {
                 senderId: currentUser.uid,
                 receiverId: player.uid,
@@ -456,7 +499,7 @@ async function iniciarConversa(player) {
     }
 }
 
-
+// ABRIR CONVERSA
 async function abrirConversa(conversation, player = null) {
     if (unsubscribeMessages) {
         unsubscribeMessages();
@@ -543,6 +586,7 @@ async function abrirConversa(conversation, player = null) {
     renderizarConversas();
 }
 
+// HORÁRIOS E EDIÇÃO
 function formatarHorario(timestamp) {
     if (!timestamp?.toDate) return "";
 
@@ -574,7 +618,8 @@ function criarBotaoAcao(texto, classe, callback) {
 
     return button;
 }
-// JANELA PERSONALIZADA DO GLITCH
+
+// MODAL PERSONALIZADO
 function abrirModalGlitch({
     titulo,
     descricao,
@@ -604,7 +649,6 @@ function abrirModalGlitch({
         descricaoElemento.textContent = descricao;
 
         header.append(tituloElemento, descricaoElemento);
-
         modal.appendChild(header);
 
         let textarea = null;
@@ -698,6 +742,7 @@ function abrirModalGlitch({
         }
     });
 }
+
 // EXCLUIR MENSAGEM
 async function excluirMensagem(messageId, message) {
     if (
@@ -710,13 +755,13 @@ async function excluirMensagem(messageId, message) {
     }
 
     const confirmado = await abrirModalGlitch({
-    titulo: "Excluir mensagem",
-    descricao: "Tem certeza de que deseja excluir esta mensagem? Ela deixará de aparecer normalmente na conversa.",
-    textoConfirmar: "Excluir",
-    perigo: true
-});
+        titulo: "Excluir mensagem",
+        descricao: "Tem certeza de que deseja excluir esta mensagem? Ela deixará de aparecer normalmente na conversa.",
+        textoConfirmar: "Excluir",
+        perigo: true
+    });
 
-if (!confirmado) return;
+    if (!confirmado) return;
 
     const conversationId = activeConversationId;
 
@@ -735,7 +780,6 @@ if (!confirmado) return;
     );
 
     try {
-        // Exclui logicamente a mensagem.
         await updateDoc(messageRef, {
             deleted: true,
             deletedAt: serverTimestamp()
@@ -743,7 +787,6 @@ if (!confirmado) return;
 
         messageStatus.textContent = "Mensagem excluída.";
 
-        // Atualiza a prévia somente se ela ainda apontar para esta mensagem.
         try {
             const conversationSnap = await getDoc(conversationRef);
 
@@ -775,6 +818,7 @@ if (!confirmado) return;
     }
 }
 
+// RENDERIZAR MENSAGEM
 function renderizarMensagem(messageDoc) {
     const message = messageDoc.data();
     const messageId = messageDoc.id;
@@ -846,6 +890,7 @@ function renderizarMensagem(messageDoc) {
     return bubble;
 }
 
+// CARREGAR MENSAGENS
 function carregarMensagens(conversationId) {
     if (unsubscribeMessages) {
         unsubscribeMessages();
@@ -906,7 +951,6 @@ function carregarMensagens(conversationId) {
 }
 
 // ENVIAR MENSAGEM
-// ENVIAR MENSAGEM
 messageForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -951,7 +995,6 @@ messageForm.addEventListener("submit", async event => {
             conversationId
         );
 
-        // PRIMEIRO: salva a mensagem e atualiza a conversa.
         const batch = writeBatch(db);
 
         batch.set(messageRef, {
@@ -969,12 +1012,9 @@ messageForm.addEventListener("submit", async event => {
 
         await batch.commit();
 
-        // A mensagem já foi enviada com sucesso.
         messageInput.value = "";
         messageInput.focus();
 
-        // SEGUNDO: tenta criar a notificação separadamente.
-        // Se falhar, não desfaz nem prejudica a mensagem enviada.
         if (recipientId && recipientId !== currentUser.uid) {
             try {
                 const notificationRef = doc(
@@ -1026,14 +1066,14 @@ async function editarMensagem(messageId, message) {
     }
 
     const novoTexto = await abrirModalGlitch({
-    titulo: "Editar mensagem",
-    descricao: "Faça as alterações desejadas na sua mensagem.",
-    textoInicial: message.text || "",
-    textoConfirmar: "Salvar alterações",
-    edicao: true
-});
+        titulo: "Editar mensagem",
+        descricao: "Faça as alterações desejadas na sua mensagem.",
+        textoInicial: message.text || "",
+        textoConfirmar: "Salvar alterações",
+        edicao: true
+    });
 
-if (novoTexto === null) return;
+    if (novoTexto === null) return;
 
     const texto = novoTexto.trim();
 
@@ -1070,7 +1110,6 @@ if (novoTexto === null) return;
 
         messageStatus.textContent = "Mensagem editada.";
 
-        // Atualiza a prévia da conversa separadamente.
         try {
             const conversationRef = doc(
                 db,
@@ -1105,8 +1144,7 @@ if (novoTexto === null) return;
     }
 }
 
-// CARREGAR CONVERSAS INDIVIDUALMENTE
-// Cada conversa usa o ID formado pelos dois UIDs em ordem alfabética.
+// CARREGAR CONVERSAS
 async function carregarConversas() {
     conversations = [];
 
@@ -1170,6 +1208,7 @@ async function carregarConversas() {
     await renderizarConversas();
 }
 
+// RENDERIZAR CONVERSAS
 async function renderizarConversas() {
     const renderId = ++numeroRenderConversas;
 
@@ -1268,7 +1307,7 @@ async function renderizarConversas() {
     });
 }
 
-
+// INICIALIZAR SOLICITAÇÕES
 function inicializarSolicitacoes() {
     if (unsubscribeRequests) {
         unsubscribeRequests();
@@ -1297,6 +1336,7 @@ function inicializarSolicitacoes() {
     );
 }
 
+// RENDERIZAR SOLICITAÇÕES
 function renderizarSolicitacoes(requests) {
     requestList.replaceChildren();
 
@@ -1363,20 +1403,12 @@ function renderizarSolicitacoes(requests) {
     });
 }
 
+// ACEITAR SOLICITAÇÃO
 async function aceitarSolicitacao(requestDoc) {
     if (!currentUser) return;
 
     const requestRef = requestDoc.ref;
-    const request = requestDoc.data();
-
-    if (
-        request.receiverId !== currentUser.uid ||
-        request.status !== "pending"
-    ) {
-        return;
-    }
-
-    const conversationId = request.conversationId;
+    const conversationId = requestDoc.data().conversationId;
 
     const conversationRef = doc(
         db,
@@ -1439,6 +1471,8 @@ async function aceitarSolicitacao(requestDoc) {
             throw new Error("A conversa não foi encontrada.");
         }
 
+        const request = requestDoc.data();
+
         const conversation = {
             id: conversationId,
             ...conversationSnap.data()
@@ -1462,7 +1496,7 @@ async function aceitarSolicitacao(requestDoc) {
         }
 
         await renderizarConversas();
-        abrirConversa(conversation, player);
+        await abrirConversa(conversation, player);
 
         messageStatus.textContent =
             "Solicitação aceita! Agora vocês podem conversar.";
@@ -1476,6 +1510,7 @@ async function aceitarSolicitacao(requestDoc) {
     }
 }
 
+// RECUSAR SOLICITAÇÃO
 async function recusarSolicitacao(requestDoc) {
     const request = requestDoc.data();
 
@@ -1508,6 +1543,7 @@ async function recusarSolicitacao(requestDoc) {
     }
 }
 
+// BLOQUEAR SOLICITANTE
 async function bloquearSolicitante(requestDoc) {
     const request = requestDoc.data();
 
@@ -1570,8 +1606,7 @@ async function bloquearSolicitante(requestDoc) {
     }
 }
 
-
-// PESQUISA
+// EVENTOS DA PÁGINA
 userSearch.addEventListener("input", pesquisarJogadores);
 
 document.addEventListener("click", event => {
@@ -1580,13 +1615,11 @@ document.addEventListener("click", event => {
     }
 });
 
-// VOLTAR PARA A LISTA DE CONVERSAS
+// VOLTAR PARA A LISTA
 backToConversations.addEventListener("click", () => {
     chatContainer.classList.remove("mobile-chat-open");
 });
 
-// AUTENTICAÇÃO E INICIALIZAÇÃO
-// AUTENTICAÇÃO E INICIALIZAÇÃO
 // AUTENTICAÇÃO E INICIALIZAÇÃO
 onAuthStateChanged(auth, async user => {
     if (!user) {
@@ -1608,9 +1641,6 @@ onAuthStateChanged(auth, async user => {
 
         console.log("4 - Inicializando chamadas");
 
-        console.log("4 - Carregando solicitações");
-        inicializarSolicitacoes();
-
         inicializarChamadas({
             auth,
             db,
@@ -1628,23 +1658,8 @@ onAuthStateChanged(auth, async user => {
             }
         });
 
-        console.log("5 - Inicializando notificações");
-
-        inicializarChamadas({
-    auth,
-    db,
-    getConversaAtiva: () => {
-        if (!activeConversationId || !activePlayer) {
-            return null;
-        }
-
-        return {
-            id: activeConversationId,
-            participantId: activePlayer.uid,
-            participantName: activePlayer.name
-        };
-    }
-});
+        console.log("5 - Inicializando solicitações");
+        inicializarSolicitacoes();
 
         console.log("Inicialização concluída.");
 
@@ -1664,5 +1679,9 @@ window.addEventListener("beforeunload", () => {
 
     if (unsubscribeMessages) {
         unsubscribeMessages();
+    }
+
+    if (unsubscribeRequests) {
+        unsubscribeRequests();
     }
 });

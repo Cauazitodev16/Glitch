@@ -17,7 +17,6 @@ import {
     getDoc,
     getDocs,
     addDoc,
-    updateDoc,
     runTransaction,
     Timestamp,
     serverTimestamp
@@ -74,6 +73,7 @@ let perfilAtual = {};
 let todosEventos = [];
 let carregando = false;
 let toastTimer = null;
+let resolucaoConfirmacao = null;
 
 const jogos = {
     valorant: "Valorant",
@@ -210,6 +210,249 @@ function dataLocalParaInput() {
 }
 
 /* =========================================
+   CONFIRMAÇÃO PERSONALIZADA DO GLITCH
+========================================= */
+
+function prepararModalConfirmacao() {
+    if ($("glitchConfirmModal")) return;
+
+    const estilo = document.createElement("style");
+
+    estilo.id = "glitchConfirmStyles";
+
+    estilo.textContent = `
+        .glitch-confirm-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(5, 5, 12, 0.78);
+            backdrop-filter: blur(7px);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .2s ease, visibility .2s ease;
+        }
+
+        .glitch-confirm-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .glitch-confirm-box {
+            width: 100%;
+            max-width: 420px;
+            padding: 28px;
+            border: 1px solid rgba(155, 92, 255, .35);
+            border-radius: 18px;
+            background: #17151f;
+            box-shadow: 0 20px 70px rgba(0, 0, 0, .5);
+            transform: translateY(12px) scale(.98);
+            transition: transform .2s ease;
+        }
+
+        .glitch-confirm-overlay.active .glitch-confirm-box {
+            transform: translateY(0) scale(1);
+        }
+
+        .glitch-confirm-icon {
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 18px;
+            border-radius: 14px;
+            background: rgba(155, 92, 255, .14);
+            color: #b98aff;
+            font-size: 23px;
+        }
+
+        .glitch-confirm-box h3 {
+            margin: 0 0 10px;
+            color: #fff;
+            font-size: 21px;
+            font-weight: 700;
+        }
+
+        .glitch-confirm-box p {
+            margin: 0;
+            color: #aaa5b8;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .glitch-confirm-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 26px;
+        }
+
+        .glitch-confirm-actions button {
+            flex: 1;
+            min-height: 43px;
+            padding: 10px 14px;
+            border: 0;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: .2s ease;
+        }
+
+        .glitch-confirm-back {
+            background: #292633;
+            color: #ddd8e8;
+        }
+
+        .glitch-confirm-back:hover {
+            background: #383344;
+        }
+
+        .glitch-confirm-danger {
+            background: #8b45e8;
+            color: white;
+        }
+
+        .glitch-confirm-danger:hover {
+            background: #a15bff;
+            transform: translateY(-1px);
+        }
+
+        @media (max-width: 480px) {
+            .glitch-confirm-box {
+                padding: 23px;
+            }
+
+            .glitch-confirm-actions {
+                flex-direction: column-reverse;
+            }
+        }
+    `;
+
+    document.head.appendChild(estilo);
+
+    const modal = document.createElement("div");
+
+    modal.id = "glitchConfirmModal";
+    modal.className = "glitch-confirm-overlay";
+
+    modal.innerHTML = `
+        <div
+            class="glitch-confirm-box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="glitchConfirmTitle"
+            aria-describedby="glitchConfirmDescription"
+        >
+            <div class="glitch-confirm-icon" id="glitchConfirmIcon">
+                !
+            </div>
+
+            <h3 id="glitchConfirmTitle">Confirmar ação</h3>
+
+            <p id="glitchConfirmDescription">
+                Deseja continuar?
+            </p>
+
+            <div class="glitch-confirm-actions">
+                <button
+                    type="button"
+                    class="glitch-confirm-back"
+                    id="glitchConfirmBack"
+                >
+                    Voltar
+                </button>
+
+                <button
+                    type="button"
+                    class="glitch-confirm-danger"
+                    id="glitchConfirmAccept"
+                >
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    $("glitchConfirmBack").addEventListener("click", () => {
+        finalizarConfirmacao(false);
+    });
+
+    $("glitchConfirmAccept").addEventListener("click", () => {
+        finalizarConfirmacao(true);
+    });
+
+    modal.addEventListener("click", event => {
+        if (event.target === modal) {
+            finalizarConfirmacao(false);
+        }
+    });
+}
+
+function finalizarConfirmacao(resultado) {
+    const modal = $("glitchConfirmModal");
+
+    if (!modal || !resolucaoConfirmacao) return;
+
+    modal.classList.remove("active");
+
+    const resolver = resolucaoConfirmacao;
+    resolucaoConfirmacao = null;
+
+    resolver(resultado);
+}
+
+function confirmarAcao(tipo) {
+    prepararModalConfirmacao();
+
+    const modal = $("glitchConfirmModal");
+
+    const configuracoes = {
+        cancel: {
+            titulo: "Cancelar evento?",
+            descricao: "Tem certeza de que deseja cancelar este evento? Os participantes serão avisados de que ele foi cancelado.",
+            botao: "Sim, cancelar evento",
+            icone: "⚠"
+        },
+
+        unregister: {
+            titulo: "Cancelar inscrição?",
+            descricao: "Você deixará de participar deste evento. Deseja continuar?",
+            botao: "Sim, cancelar inscrição",
+            icone: "↩"
+        }
+    };
+
+    const config = configuracoes[tipo];
+
+    if (!config) return Promise.resolve(false);
+
+    $("glitchConfirmTitle").textContent = config.titulo;
+    $("glitchConfirmDescription").textContent = config.descricao;
+    $("glitchConfirmAccept").textContent = config.botao;
+    $("glitchConfirmIcon").textContent = config.icone;
+
+    modal.classList.add("active");
+
+    $("glitchConfirmBack").focus();
+
+    return new Promise(resolve => {
+        resolucaoConfirmacao = resolve;
+    });
+}
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && resolucaoConfirmacao) {
+        finalizarConfirmacao(false);
+    }
+});
+
+/* =========================================
    AUTENTICAÇÃO
 ========================================= */
 
@@ -230,6 +473,8 @@ onAuthStateChanged(auth, async user => {
             ? perfilSnap.data()
             : {};
 
+        prepararModalConfirmacao();
+
         await carregarEventos();
 
     } catch (error) {
@@ -242,14 +487,17 @@ onAuthStateChanged(auth, async user => {
 });
 
 /* =========================================
-   MODAL
+   MODAL DE CRIAÇÃO
 ========================================= */
 
 function abrirModal() {
     if (!createModal) return;
 
     createModal.hidden = false;
-    createEventMessage.textContent = "";
+
+    if (createEventMessage) {
+        createEventMessage.textContent = "";
+    }
 
     const campoData = $("eventDate");
 
@@ -709,16 +957,10 @@ eventGrid?.addEventListener("click", async event => {
 
     if (!eventoId || !usuarioAtual) return;
 
-    if (acao === "cancel" && !confirm(
-        "Tem certeza de que deseja cancelar este evento?"
-    )) {
-        return;
-    }
+    if (acao === "cancel" || acao === "unregister") {
+        const confirmado = await confirmarAcao(acao);
 
-    if (acao === "unregister" && !confirm(
-        "Deseja cancelar sua inscrição neste evento?"
-    )) {
-        return;
+        if (!confirmado) return;
     }
 
     botao.disabled = true;
@@ -826,7 +1068,6 @@ eventGrid?.addEventListener("click", async event => {
         );
 
         await carregarEventos();
-
     }
 });
 
