@@ -362,48 +362,95 @@ function obterIniciais(nome) {
 }
 
 // EDITAR PERFIL
-$("#editProfileBtn")?.addEventListener("click", async () => {
+const profileEditModal = $("#profileEditModal");
+
+function abrirModalPerfil() {
+    if (!dadosPerfil || !profileEditModal) return;
+
+    $("#editNameInput").value = dadosPerfil.name || "";
+    $("#editBioInput").value = dadosPerfil.bio || "";
+    $("#editAboutInput").value = dadosPerfil.about || "";
+
+    mensagem("#profileEditMessage", "");
+
+    profileEditModal.hidden = false;
+    document.body.classList.add("modal-open");
+
+    $("#editNameInput")?.focus();
+}
+
+function fecharModalPerfil() {
+    if (!profileEditModal) return;
+
+    profileEditModal.hidden = true;
+    document.body.classList.remove("modal-open");
+}
+
+$("#editProfileBtn")?.addEventListener("click", abrirModalPerfil);
+
+document.querySelectorAll("[data-close-modal]").forEach((botao) => {
+    botao.addEventListener("click", fecharModalPerfil);
+});
+
+$("#cancelProfileEdit")?.addEventListener("click", fecharModalPerfil);
+
+document.addEventListener("keydown", (evento) => {
+    if (
+        evento.key === "Escape" &&
+        profileEditModal &&
+        !profileEditModal.hidden
+    ) {
+        fecharModalPerfil();
+    }
+});
+
+$("#saveProfileEdit")?.addEventListener("click", async () => {
     if (!dadosPerfil) return;
 
-    const nome = prompt(
-        "Qual nome deseja usar?",
-        dadosPerfil.name || ""
-    );
+    const nome = $("#editNameInput")?.value.trim() || "Jogador";
+    const bio = $("#editBioInput")?.value.trim() || "";
+    const sobre = $("#editAboutInput")?.value.trim() || "";
 
-    if (nome === null) return;
-
-    if (nome.trim().length > 40) {
-        alert("O nome deve ter no máximo 40 caracteres.");
+    if (nome.length > 40) {
+        mensagem(
+            "#profileEditMessage",
+            "O nome deve ter no máximo 40 caracteres."
+        );
         return;
     }
 
-    const bio = prompt(
-        "Escreva sua biografia:",
-        dadosPerfil.bio || ""
-    );
+    if (bio.length > 160) {
+        mensagem(
+            "#profileEditMessage",
+            "A biografia deve ter no máximo 160 caracteres."
+        );
+        return;
+    }
 
-    if (bio === null) return;
+    const botaoSalvar = $("#saveProfileEdit");
 
-    const sobre = prompt(
-        "Conte um pouco sobre você:",
-        dadosPerfil.about || ""
-    );
-
-    if (sobre === null) return;
+    botaoSalvar.disabled = true;
+    botaoSalvar.textContent = "Salvando...";
 
     try {
         await salvarDados({
-            name: nome.trim() || "Jogador",
-            bio: bio.trim(),
-            about: sobre.trim()
+            name: nome,
+            bio,
+            about: sobre
         });
 
         renderizarPerfil();
-
-        alert("Perfil atualizado com sucesso!");
+        fecharModalPerfil();
     } catch (erro) {
         console.error(erro);
-        alert("Não foi possível salvar seu perfil.");
+
+        mensagem(
+            "#profileEditMessage",
+            "Não foi possível salvar seu perfil. Tente novamente."
+        );
+    } finally {
+        botaoSalvar.disabled = false;
+        botaoSalvar.textContent = "Salvar alterações";
     }
 });
 
@@ -633,6 +680,7 @@ function renderizarJogos() {
         remover.type = "button";
         remover.className = "remove-game";
         remover.textContent = "×";
+
         remover.setAttribute(
             "aria-label",
             "Remover jogo"
@@ -747,7 +795,17 @@ async function removerJogo(indice) {
 
 // EMBLEMAS
 function renderizarEmblemas() {
-    const selecionados = dadosPerfil.badges || [];
+    const selecionados = Array.isArray(dadosPerfil.badges)
+        ? dadosPerfil.badges
+        : [];
+
+    const nomesEmblemas = {
+        first_post: "Primeira publicação",
+        explorer: "Explorador",
+        team_player: "Espírito de equipe",
+        game_master: "Mestre dos jogos",
+        creator: "Criador"
+    };
 
     document.querySelectorAll(
         "#badgesList input[type='checkbox']"
@@ -755,6 +813,32 @@ function renderizarEmblemas() {
         checkbox.checked = selecionados.includes(
             checkbox.value
         );
+    });
+
+    const exibicao = $("#badgesDisplay");
+
+    if (!exibicao) return;
+
+    exibicao.replaceChildren();
+
+    if (!selecionados.length) {
+        const vazio = document.createElement("span");
+
+        vazio.className = "empty-message";
+        vazio.textContent = "Nenhum emblema selecionado.";
+
+        exibicao.appendChild(vazio);
+
+        return;
+    }
+
+    selecionados.forEach((codigo) => {
+        const emblema = document.createElement("span");
+
+        emblema.className = "badge-display-item";
+        emblema.textContent = nomesEmblemas[codigo] || codigo;
+
+        exibicao.appendChild(emblema);
     });
 }
 
@@ -769,6 +853,8 @@ $("#saveBadgesBtn")?.addEventListener("click", async () => {
         await salvarDados({
             badges
         });
+
+        renderizarEmblemas();
 
         mensagem(
             "#badgesMessage",

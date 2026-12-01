@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="css/lobbies.css">
 </head>
 <body>
-    
+
 <aside class="sidebar">
 
     <a class="logo-mini" href="home.html" title="Glitch">
@@ -30,7 +30,6 @@
         </svg>
     </a>
 
-
     <a class="nav-icon" href="mensagens.html"
        aria-label="Mensagens" title="Mensagens">
         <svg viewBox="0 0 24 24">
@@ -39,7 +38,7 @@
         </svg>
     </a>
 
-    <a class="nav-icon" href="notificacoes.html"
+    <a class="nav-icon" href="home.html#abrir-notificacoes"
        aria-label="Notificações" title="Notificações">
         <svg viewBox="0 0 24 24">
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
@@ -64,140 +63,139 @@
 
 </aside>
 
-
-    <main class="page">
-        <header class="topbar">
-            <div>
-                <span class="eyebrow">ENCONTRE SUA EQUIPE</span>
-                <h1>Lobbies</h1>
-            </div>
-
-            <div class="topbar-actions">
-                <a href="mensagens.html" class="top-icon" aria-label="Mensagens" title="Mensagens">▤</a>
-                <a href="perfil.html" class="top-icon" aria-label="Meu perfil" title="Meu perfil">♙</a>
-            </div>
-        </header>
-
-        <section class="intro">
-            <div class="intro-content">
-                <span class="eyebrow">JOGUE JUNTO</span>
-                <h2>Seu próximo squad<br><span>está aqui.</span></h2>
-                <p>Encontre jogadores, entre em uma sala ou crie seu próprio lobby para reunir a equipe.</p>
-                <button type="button" class="primary-button" id="openCreateModal">
-                    <span>＋</span> Criar lobby
-                </button>
-            </div>
-
-            <div class="intro-art" aria-hidden="true">
-                <div class="art-circle">G</div>
-                <span class="art-cross">＋</span>
-                <span class="art-caption">FIND YOUR TEAM</span>
-            </div>
-        </section>
-
-        <section class="toolbar">
-            <div class="toolbar-title">
-                <span class="eyebrow">COMUNIDADE GLITCH</span>
-                <h2>Salas disponíveis</h2>
-                <p>Escolha um jogo e encontre uma partida.</p>
-            </div>
-
-            <div class="filters">
-                <label class="search-box">
-                    <span aria-hidden="true">⌕</span>
-                    <input id="lobbySearch" type="search" placeholder="Buscar lobby..." maxlength="50">
-                </label>
-
-                <select id="gameFilter" aria-label="Filtrar por jogo">
-                    <option value="all">Todos os jogos</option>
-                    <option value="valorant">Valorant</option>
-                    <option value="cs2">Counter-Strike 2</option>
-                    <option value="rocket-league">Rocket League</option>
-                    <option value="minecraft">Minecraft</option>
-                    <option value="outro">Outro</option>
-                </select>
-
-                <select id="statusFilter" aria-label="Filtrar por disponibilidade">
-                    <option value="all">Todas as salas</option>
-                    <option value="available">Com vagas</option>
-                    <option value="full">Lotadas</option>
-                </select>
-            </div>
-        </section>
-
-        <div class="lobby-summary">
-            <span id="lobbyCount">Carregando salas...</span>
-            <button type="button" id="refreshLobbies" class="refresh-button">↻ Atualizar</button>
+<main class="page">
+    <header class="topbar">
+        <div>
+            <span class="eyebrow">ENCONTRE SUA EQUIPE</span>
+            <h1>Lobbies</h1>
         </div>
 
-        <section id="lobbyGrid" class="lobby-grid" aria-live="polite">
-            <div class="loading-state">Carregando lobbies...</div>
-        </section>
+        <div class="topbar-actions">
+            <a href="mensagens.html" class="top-icon" aria-label="Mensagens" title="Mensagens">▤</a>
+            <a href="perfil.html" class="top-icon" aria-label="Meu perfil" title="Meu perfil">♙</a>
+        </div>
+    </header>
 
-        <div id="emptyState" class="empty-state" hidden>
-            <div class="empty-icon">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M6 11h4m-2-2v4m8-2h.01M19 8h.01M5 6h14a3 3 0 0 1 2.8 4l-2 6a3 3 0 0 1-4.5 1.5L12 15l-3.3 2.5A3 3 0 0 1 4.2 16l-2-6A3 3 0 0 1 5 6z"/>
-    </svg>
-</div>
-            <h3>Nenhum lobby encontrado</h3>
-            <p>Não encontramos salas com esses filtros. Tente mudar sua pesquisa ou crie uma nova sala.</p>
-            <button type="button" class="primary-button" id="emptyCreateButton">Criar lobby</button>
+    <section class="intro">
+        <div class="intro-content">
+            <span class="eyebrow">JOGUE JUNTO</span>
+            <h2>Seu próximo squad<br><span>está aqui.</span></h2>
+            <p>Encontre jogadores, entre em uma sala ou crie seu próprio lobby para reunir a equipe.</p>
+            <button type="button" class="primary-button" id="openCreateModal">
+                <span>＋</span> Criar lobby
+            </button>
         </div>
 
-        <footer class="footer">
-            <strong>GLITCH</strong>
-            <span>Conectando jogadores. Criando partidas.</span>
-        </footer>
-    </main>
+        <div class="intro-art" aria-hidden="true">
+            <div class="art-circle">G</div>
+            <span class="art-cross">＋</span>
+            <span class="art-caption">FIND YOUR TEAM</span>
+        </div>
+    </section>
 
-    <div class="modal-backdrop" id="createModal" hidden>
-        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-            <button type="button" class="modal-close" id="closeCreateModal" aria-label="Fechar">×</button>
+    <section class="toolbar">
+        <div class="toolbar-title">
+            <span class="eyebrow">COMUNIDADE GLITCH</span>
+            <h2>Salas disponíveis</h2>
+            <p>Escolha um jogo e encontre uma partida.</p>
+        </div>
 
-            <span class="eyebrow">MONTE SUA EQUIPE</span>
-            <h2 id="modalTitle">Criar um lobby</h2>
-            <p class="modal-description">Defina os detalhes da sala e encontre jogadores para sua partida.</p>
+        <div class="filters">
+            <label class="search-box">
+                <span aria-hidden="true">⌕</span>
+                <input id="lobbySearch" type="search" placeholder="Buscar lobby..." maxlength="50">
+            </label>
 
-            <form id="createLobbyForm">
-                <label for="lobbyTitle">Nome do lobby</label>
-                <input id="lobbyTitle" name="title" type="text" maxlength="45" placeholder="Ex.: Ranked com a galera" required>
+            <select id="gameFilter" aria-label="Filtrar por jogo">
+                <option value="all">Todos os jogos</option>
+                <option value="valorant">Valorant</option>
+                <option value="cs2">Counter-Strike 2</option>
+                <option value="rocket-league">Rocket League</option>
+                <option value="minecraft">Minecraft</option>
+                <option value="outro">Outro</option>
+            </select>
 
-                <label for="lobbyGame">Jogo</label>
-                <select id="lobbyGame" name="game" required>
-                    <option value="">Selecione um jogo</option>
-                    <option value="valorant">Valorant</option>
-                    <option value="cs2">Counter-Strike 2</option>
-                    <option value="rocket-league">Rocket League</option>
-                    <option value="minecraft">Minecraft</option>
-                    <option value="outro">Outro</option>
-                </select>
+            <select id="statusFilter" aria-label="Filtrar por disponibilidade">
+                <option value="all">Todas as salas</option>
+                <option value="available">Com vagas</option>
+                <option value="full">Lotadas</option>
+            </select>
+        </div>
+    </section>
 
-                <label for="lobbyDescription">Descrição</label>
-                <textarea id="lobbyDescription" name="description" maxlength="240" rows="3" placeholder="Conte como será a partida..."></textarea>
-
-                <label for="lobbyMaxPlayers">Quantidade máxima de jogadores</label>
-                <select id="lobbyMaxPlayers" name="maxPlayers">
-                    <option value="2">2 jogadores</option>
-                    <option value="3">3 jogadores</option>
-                    <option value="4" selected>4 jogadores</option>
-                    <option value="5">5 jogadores</option>
-                    <option value="6">6 jogadores</option>
-                    <option value="8">8 jogadores</option>
-                    <option value="10">10 jogadores</option>
-                </select>
-
-                <p id="createLobbyMessage" class="form-message" role="status"></p>
-
-                <button type="submit" class="primary-button submit-button" id="createLobbySubmit">
-                    Criar sala
-                </button>
-            </form>
-        </section>
+    <div class="lobby-summary">
+        <span id="lobbyCount">Carregando salas...</span>
+        <button type="button" id="refreshLobbies" class="refresh-button">↻ Atualizar</button>
     </div>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <section id="lobbyGrid" class="lobby-grid" aria-live="polite">
+        <div class="loading-state">Carregando lobbies...</div>
+    </section>
 
-    <script type="module" src="js/lobbies.js"></script>
+    <div id="emptyState" class="empty-state" hidden>
+        <div class="empty-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 11h4m-2-2v4m8-2h.01M19 8h.01M5 6h14a3 3 0 0 1 2.8 4l-2 6a3 3 0 0 1-4.5 1.5L12 15l-3.3 2.5A3 3 0 0 1 4.2 16l-2-6A3 3 0 0 1 5 6z"/>
+            </svg>
+        </div>
+        <h3>Nenhum lobby encontrado</h3>
+        <p>Não encontramos salas com esses filtros. Tente mudar sua pesquisa ou crie uma nova sala.</p>
+        <button type="button" class="primary-button" id="emptyCreateButton">Criar lobby</button>
+    </div>
+
+    <footer class="footer">
+        <strong>GLITCH</strong>
+        <span>Conectando jogadores. Criando partidas.</span>
+    </footer>
+</main>
+
+<div class="modal-backdrop" id="createModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <button type="button" class="modal-close" id="closeCreateModal" aria-label="Fechar">×</button>
+
+        <span class="eyebrow">MONTE SUA EQUIPE</span>
+        <h2 id="modalTitle">Criar um lobby</h2>
+        <p class="modal-description">Defina os detalhes da sala e encontre jogadores para sua partida.</p>
+
+        <form id="createLobbyForm">
+            <label for="lobbyTitle">Nome do lobby</label>
+            <input id="lobbyTitle" name="title" type="text" maxlength="45" placeholder="Ex.: Ranked com a galera" required>
+
+            <label for="lobbyGame">Jogo</label>
+            <select id="lobbyGame" name="game" required>
+                <option value="">Selecione um jogo</option>
+                <option value="valorant">Valorant</option>
+                <option value="cs2">Counter-Strike 2</option>
+                <option value="rocket-league">Rocket League</option>
+                <option value="minecraft">Minecraft</option>
+                <option value="outro">Outro</option>
+            </select>
+
+            <label for="lobbyDescription">Descrição</label>
+            <textarea id="lobbyDescription" name="description" maxlength="240" rows="3" placeholder="Conte como será a partida..."></textarea>
+
+            <label for="lobbyMaxPlayers">Quantidade máxima de jogadores</label>
+            <select id="lobbyMaxPlayers" name="maxPlayers">
+                <option value="2">2 jogadores</option>
+                <option value="3">3 jogadores</option>
+                <option value="4" selected>4 jogadores</option>
+                <option value="5">5 jogadores</option>
+                <option value="6">6 jogadores</option>
+                <option value="8">8 jogadores</option>
+                <option value="10">10 jogadores</option>
+            </select>
+
+            <p id="createLobbyMessage" class="form-message" role="status"></p>
+
+            <button type="submit" class="primary-button submit-button" id="createLobbySubmit">
+                Criar sala
+            </button>
+        </form>
+    </section>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/lobbies.js"></script>
 </body>
 </html>

@@ -764,8 +764,8 @@ async function pesquisarJogadores(termo) {
 
         const jogadores = resultado.docs
             .map(documento => ({
-                uid: documento.id,
-                ...documento.data()
+                ...documento.data(),
+                uid: documento.id
             }))
             .filter(usuario => usuario.uid !== usuarioAtual?.uid);
 

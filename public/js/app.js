@@ -51,6 +51,31 @@ function limparErro() {
     }
 }
 
+// VISUALIZAR E OCULTAR SENHA
+const botoesSenha = document.querySelectorAll(".toggle-password");
+
+botoesSenha.forEach((botao) => {
+    botao.addEventListener("click", () => {
+        const campoId = botao.getAttribute("aria-controls");
+        const campo = document.getElementById(campoId);
+
+        if (!campo) return;
+
+        const mostrarSenha = campo.type === "password";
+
+        campo.type = mostrarSenha ? "text" : "password";
+
+        botao.classList.toggle("is-visible", mostrarSenha);
+        botao.setAttribute("aria-pressed", String(mostrarSenha));
+        botao.setAttribute(
+            "aria-label",
+            mostrarSenha ? "Ocultar senha" : "Mostrar senha"
+        );
+
+        campo.focus();
+    });
+});
+
 // VALIDAÇÃO DO E-MAIL
 function emailValido(email) {
     const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

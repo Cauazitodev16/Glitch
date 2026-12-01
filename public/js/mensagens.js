@@ -543,7 +543,130 @@ function criarBotaoAcao(texto, classe, callback) {
 
     return button;
 }
+// JANELA PERSONALIZADA DO GLITCH
+function abrirModalGlitch({
+    titulo,
+    descricao,
+    textoInicial = "",
+    textoConfirmar = "Confirmar",
+    perigo = false,
+    edicao = false
+}) {
+    return new Promise(resolve => {
+        const overlay = document.createElement("div");
+        overlay.className = "glitch-modal-overlay";
 
+        const modal = document.createElement("div");
+        modal.className = "glitch-modal";
+        modal.setAttribute("role", "dialog");
+        modal.setAttribute("aria-modal", "true");
+        modal.setAttribute("aria-labelledby", "glitchModalTitle");
+
+        const header = document.createElement("div");
+        header.className = "glitch-modal-header";
+
+        const tituloElemento = document.createElement("h2");
+        tituloElemento.id = "glitchModalTitle";
+        tituloElemento.textContent = titulo;
+
+        const descricaoElemento = document.createElement("p");
+        descricaoElemento.textContent = descricao;
+
+        header.append(tituloElemento, descricaoElemento);
+
+        modal.appendChild(header);
+
+        let textarea = null;
+
+        if (edicao) {
+            const campoContainer = document.createElement("div");
+            campoContainer.className = "glitch-modal-field";
+
+            textarea = document.createElement("textarea");
+            textarea.className = "glitch-modal-textarea";
+            textarea.value = textoInicial;
+            textarea.maxLength = 2000;
+            textarea.rows = 5;
+            textarea.setAttribute("aria-label", "Texto da mensagem");
+
+            const contador = document.createElement("span");
+            contador.className = "glitch-modal-counter";
+            contador.textContent = `${textarea.value.length}/2000`;
+
+            textarea.addEventListener("input", () => {
+                contador.textContent = `${textarea.value.length}/2000`;
+            });
+
+            campoContainer.append(textarea, contador);
+            modal.appendChild(campoContainer);
+        }
+
+        const footer = document.createElement("div");
+        footer.className = "glitch-modal-footer";
+
+        const cancelar = document.createElement("button");
+        cancelar.type = "button";
+        cancelar.className = "glitch-modal-cancel";
+        cancelar.textContent = "Cancelar";
+
+        const confirmar = document.createElement("button");
+        confirmar.type = "button";
+        confirmar.className = perigo
+            ? "glitch-modal-confirm danger"
+            : "glitch-modal-confirm";
+
+        confirmar.textContent = textoConfirmar;
+
+        footer.append(cancelar, confirmar);
+        modal.appendChild(footer);
+        overlay.appendChild(modal);
+
+        document.body.appendChild(overlay);
+
+        let finalizado = false;
+
+        function fechar(resultado) {
+            if (finalizado) return;
+
+            finalizado = true;
+
+            document.removeEventListener("keydown", teclaEscape);
+            overlay.remove();
+
+            resolve(resultado);
+        }
+
+        function teclaEscape(event) {
+            if (event.key === "Escape") {
+                fechar(null);
+            }
+        }
+
+        cancelar.addEventListener("click", () => fechar(null));
+
+        confirmar.addEventListener("click", () => {
+            fechar(edicao ? textarea.value : true);
+        });
+
+        overlay.addEventListener("click", event => {
+            if (event.target === overlay) {
+                fechar(null);
+            }
+        });
+
+        document.addEventListener("keydown", teclaEscape);
+
+        if (textarea) {
+            textarea.focus();
+            textarea.setSelectionRange(
+                textarea.value.length,
+                textarea.value.length
+            );
+        } else {
+            cancelar.focus();
+        }
+    });
+}
 // EXCLUIR MENSAGEM
 async function excluirMensagem(messageId, message) {
     if (
@@ -555,9 +678,14 @@ async function excluirMensagem(messageId, message) {
         return;
     }
 
-    if (!confirm("Deseja excluir esta mensagem? Ela deixará de aparecer normalmente na conversa.")) {
-        return;
-    }
+    const confirmado = await abrirModalGlitch({
+    titulo: "Excluir mensagem",
+    descricao: "Tem certeza de que deseja excluir esta mensagem? Ela deixará de aparecer normalmente na conversa.",
+    textoConfirmar: "Excluir",
+    perigo: true
+});
+
+if (!confirmado) return;
 
     const conversationId = activeConversationId;
 
@@ -747,6 +875,7 @@ function carregarMensagens(conversationId) {
 }
 
 // ENVIAR MENSAGEM
+// ENVIAR MENSAGEM
 messageForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -774,6 +903,7 @@ messageForm.addEventListener("submit", async event => {
 
     try {
         const conversationId = activeConversationId;
+        const recipientId = activePlayer?.uid;
 
         const messagesRef = collection(
             db,
@@ -790,6 +920,7 @@ messageForm.addEventListener("submit", async event => {
             conversationId
         );
 
+        // PRIMEIRO: salva a mensagem e atualiza a conversa.
         const batch = writeBatch(db);
 
         batch.set(messageRef, {
@@ -807,8 +938,39 @@ messageForm.addEventListener("submit", async event => {
 
         await batch.commit();
 
+        // A mensagem já foi enviada com sucesso.
         messageInput.value = "";
         messageInput.focus();
+
+        // SEGUNDO: tenta criar a notificação separadamente.
+        // Se falhar, não desfaz nem prejudica a mensagem enviada.
+        if (recipientId && recipientId !== currentUser.uid) {
+            try {
+                const notificationRef = doc(
+                    db,
+                    "notifications",
+                    recipientId,
+                    "items",
+                    messageRef.id
+                );
+
+                await setDoc(notificationRef, {
+                    type: "message",
+                    title: `${currentUserName} enviou uma mensagem`,
+                    body: texto,
+                    senderId: currentUser.uid,
+                    conversationId,
+                    read: false,
+                    createdAt: serverTimestamp()
+                });
+
+            } catch (notificationError) {
+                console.error(
+                    "Mensagem enviada, mas a notificação não foi criada:",
+                    notificationError
+                );
+            }
+        }
 
     } catch (error) {
         console.error("Erro ao enviar mensagem:", error);
@@ -832,12 +994,15 @@ async function editarMensagem(messageId, message) {
         return;
     }
 
-    const novoTexto = prompt(
-        "Edite sua mensagem:",
-        message.text || ""
-    );
+    const novoTexto = await abrirModalGlitch({
+    titulo: "Editar mensagem",
+    descricao: "Faça as alterações desejadas na sua mensagem.",
+    textoInicial: message.text || "",
+    textoConfirmar: "Salvar alterações",
+    edicao: true
+});
 
-    if (novoTexto === null) return;
+if (novoTexto === null) return;
 
     const texto = novoTexto.trim();
 

@@ -1217,3 +1217,165 @@ svg {
         transition-duration: .01ms !important;
     }
 }
+/* =========================================================
+   MODAIS PERSONALIZADOS — GLITCH
+========================================================= */
+
+.glitch-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(5, 7, 12, .78);
+    backdrop-filter: blur(7px);
+    animation: glitchModalFade .18s ease;
+}
+
+.glitch-modal {
+    width: min(100%, 440px);
+    padding: 25px;
+    border: 1px solid rgba(255, 255, 255, .09);
+    border-radius: 19px;
+    background: #171d28;
+    box-shadow: 0 24px 75px rgba(0, 0, 0, .5);
+    animation: glitchModalIn .2s ease;
+}
+
+.glitch-modal-header h2 {
+    margin: 0;
+    color: #f4f6fb;
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: -.4px;
+}
+
+.glitch-modal-header p {
+    margin: 9px 0 0;
+    color: #929cad;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.glitch-modal-field {
+    margin-top: 20px;
+}
+
+.glitch-modal-textarea {
+    width: 100%;
+    min-height: 125px;
+    resize: vertical;
+    padding: 13px 14px;
+    color: #f4f6fb;
+    outline: none;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 12px;
+    background: #101620;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.6;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.glitch-modal-textarea:focus {
+    border-color: rgba(255, 122, 24, .7);
+    box-shadow: 0 0 0 3px rgba(255, 122, 24, .11);
+}
+
+.glitch-modal-counter {
+    display: block;
+    margin-top: 7px;
+    color: #687386;
+    font-size: 11px;
+    text-align: right;
+}
+
+.glitch-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 23px;
+}
+
+.glitch-modal-footer button {
+    min-height: 42px;
+    padding: 0 17px;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: .18s ease;
+}
+
+.glitch-modal-cancel {
+    color: #c2cad6;
+    border: 1px solid rgba(255, 255, 255, .1);
+    background: #222a37;
+}
+
+.glitch-modal-cancel:hover {
+    color: #fff;
+    background: #2b3544;
+}
+
+.glitch-modal-confirm {
+    color: #fff;
+    border: 1px solid transparent;
+    background: linear-gradient(135deg, #ff963e, #f0641d);
+    box-shadow: 0 5px 15px rgba(255, 106, 28, .17);
+}
+
+.glitch-modal-confirm:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+}
+
+.glitch-modal-confirm.danger {
+    background: #d94350;
+    box-shadow: 0 5px 15px rgba(217, 67, 80, .15);
+}
+
+.glitch-modal-confirm.danger:hover {
+    background: #eb5360;
+}
+
+.glitch-modal-footer button:focus-visible {
+    outline: 2px solid #ff9b50;
+    outline-offset: 3px;
+}
+
+@keyframes glitchModalFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes glitchModalIn {
+    from {
+        opacity: 0;
+        transform: translateY(9px) scale(.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 480px) {
+    .glitch-modal {
+        padding: 21px;
+        border-radius: 16px;
+    }
+
+    .glitch-modal-footer {
+        flex-direction: column-reverse;
+    }
+
+    .glitch-modal-footer button {
+        width: 100%;
+        min-height: 45px;
+    }
+}
