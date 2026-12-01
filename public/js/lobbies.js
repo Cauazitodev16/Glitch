@@ -1,4 +1,3 @@
-
 import {
     initializeApp,
     getApps,
@@ -35,6 +34,7 @@ const firebaseConfig = {
     messagingSenderId: "889397323612",
     appId: "1:889397323612:web:fb375053f9cb15e7168399"
 };
+
 const app = getApps().length
     ? getApp()
     : initializeApp(firebaseConfig);
@@ -440,6 +440,94 @@ function abrirSala(lobbyId) {
 }
 
 /* =========================================
+   CONFIRMAÇÃO PERSONALIZADA DE TROCA DE SALA
+========================================= */
+
+function confirmarTrocaDeSala() {
+    return new Promise(resolve => {
+        const backdrop = document.createElement("div");
+        backdrop.className = "modal-backdrop";
+
+        const modal = document.createElement("section");
+        modal.className = "modal";
+        modal.setAttribute("role", "dialog");
+        modal.setAttribute("aria-modal", "true");
+        modal.setAttribute("aria-labelledby", "confirmarTrocaTitulo");
+
+        const eyebrow = document.createElement("span");
+        eyebrow.className = "eyebrow";
+        eyebrow.textContent = "GLITCH • TROCA DE SALA";
+
+        const titulo = document.createElement("h2");
+        titulo.id = "confirmarTrocaTitulo";
+        titulo.textContent = "Mudar de sala?";
+
+        const descricao = document.createElement("p");
+        descricao.className = "modal-description";
+        descricao.textContent =
+            "Ao entrar nesta sala, você sairá da sua sala atual. Tem certeza de que deseja continuar?";
+
+        const botoes = document.createElement("div");
+        botoes.style.display = "flex";
+        botoes.style.justifyContent = "flex-end";
+        botoes.style.flexWrap = "wrap";
+        botoes.style.gap = "10px";
+        botoes.style.marginTop = "22px";
+
+        const cancelar = document.createElement("button");
+        cancelar.type = "button";
+        cancelar.className = "refresh-button";
+        cancelar.textContent = "Cancelar";
+        cancelar.style.padding = "12px 18px";
+        cancelar.style.fontSize = "12px";
+
+        const confirmar = document.createElement("button");
+        confirmar.type = "button";
+        confirmar.className = "primary-button";
+        confirmar.textContent = "Sim, mudar de sala";
+
+        botoes.append(cancelar, confirmar);
+        modal.append(eyebrow, titulo, descricao, botoes);
+        backdrop.appendChild(modal);
+        document.body.appendChild(backdrop);
+
+        const overflowAnterior = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+
+        let finalizado = false;
+
+        function finalizar(resultado) {
+            if (finalizado) return;
+            finalizado = true;
+
+            document.removeEventListener("keydown", aoPressionarTecla);
+            backdrop.remove();
+            document.body.style.overflow = overflowAnterior;
+            resolve(resultado);
+        }
+
+        function aoPressionarTecla(event) {
+            if (event.key === "Escape") {
+                finalizar(false);
+            }
+        }
+
+        cancelar.addEventListener("click", () => finalizar(false));
+        confirmar.addEventListener("click", () => finalizar(true));
+
+        backdrop.addEventListener("click", event => {
+            if (event.target === backdrop) {
+                finalizar(false);
+            }
+        });
+
+        document.addEventListener("keydown", aoPressionarTecla);
+
+        cancelar.focus();
+    });
+}
+
+/* =========================================
    VERIFICAR SALA ATUAL DO USUÁRIO
 ========================================= */
 
@@ -683,11 +771,9 @@ async function entrarNoLobby(lobbyId, botao) {
         return;
     }
 
-    // Confirma antes de sair da sala atual.
+    // Confirma antes de sair da sala atual usando a janela visual do Glitch.
     if (lobbyAnterior) {
-        const confirmou = window.confirm(
-            "Ao entrar nesta sala, você sairá da sua sala atual. Tem certeza?"
-        );
+        const confirmou = await confirmarTrocaDeSala();
 
         if (!confirmou) {
             return;

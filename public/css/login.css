@@ -519,3 +519,13 @@ input:focus {
         margin-bottom: 26px;
     }
 }
+/* Esconde o botão nativo de visualizar senha do Edge */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+    display: none;
+}
+
+/* Esconde controles nativos de senha do navegador */
+input[type="password"]::-webkit-credentials-auto-fill-button {
+    display: none !important;
+}
