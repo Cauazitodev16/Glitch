@@ -66,6 +66,7 @@ const backToConversations = document.getElementById("backToConversations");
 const requestSection = document.getElementById("requestSection");
 const requestList = document.getElementById("requestList");
 const requestCount = document.getElementById("requestCount");
+const toast = document.getElementById("toast");
 
 let currentUser = null;
 let currentUserName = "Jogador";
@@ -74,6 +75,20 @@ let publicPlayers = [];
 let conversations = [];
 let activeConversationId = null;
 let activePlayer = null;
+let toastTimer = null;
+
+function mostrarToast(mensagem) {
+    if (!toast) return;
+
+    toast.textContent = mensagem;
+    toast.classList.add("show");
+
+    clearTimeout(toastTimer);
+
+    toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+    }, 3500);
+}
 
 let unsubscribeConversations = null;
 let unsubscribeMessages = null;
@@ -390,8 +405,9 @@ async function iniciarConversa(player) {
     }
 
     if (await usuarioBloqueado(player.uid, true)) {
-        messageStatus.textContent =
-            "Você bloqueou este jogador. Desbloqueie-o para iniciar uma conversa.";
+        mostrarToast(
+            "Você bloqueou este jogador. Desbloqueie-o para iniciar uma conversa."
+        );
         return;
     }
 
@@ -467,35 +483,47 @@ async function iniciarConversa(player) {
         userSearch.value = "";
         searchResults.classList.remove("visible");
 
-        if (resultado === "sent" || resultado === "resent") {
-            messageStatus.textContent =
-                "Solicitação enviada! Aguarde a aceitação para conversar.";
-        } else if (resultado === "already-sent") {
-            messageStatus.textContent =
-                "Sua solicitação já está aguardando aceitação.";
-        } else if (resultado === "incoming") {
-            messageStatus.textContent =
-                "Este jogador já enviou uma solicitação para você. Confira as solicitações recebidas.";
-        } else if (resultado === "accepted") {
-            const snap = await getDoc(conversationRef);
+        if (resultado === "sent") {
+            mostrarToast(
+                "Solicitação enviada! Aguarde a aceitação para conversar."
+            );
 
-            if (snap.exists()) {
-                abrirConversa({
+        } else if (resultado === "resent") {
+            mostrarToast(
+                "Solicitação enviada novamente!"
+            );
+
+        } else if (resultado === "already-sent") {
+            mostrarToast(
+                "Sua solicitação já está aguardando aceitação."
+            );
+
+        } else if (resultado === "incoming") {
+            mostrarToast(
+                "Este jogador já enviou uma solicitação para você. Confira as solicitações recebidas."
+            );
+
+        } else if (resultado === "accepted") {
+            const conversationSnapAtualizado = await getDoc(conversationRef);
+
+            if (conversationSnapAtualizado.exists()) {
+                const conversation = {
                     id: conversationId,
-                    ...snap.data()
-                }, player);
-            } else {
-                messageStatus.textContent =
-                    "A solicitação foi aceita, mas a conversa ainda não está disponível.";
+                    ...conversationSnapAtualizado.data()
+                };
+
+                abrirConversa(conversation, player);
             }
         }
 
     } catch (error) {
         console.error("Erro ao iniciar solicitação:", error);
 
-        messageStatus.textContent = erroDePermissao(error)
-            ? "Não foi possível enviar a solicitação. Verifique as regras do Firestore e os bloqueios."
-            : "Não foi possível enviar a solicitação. Tente novamente.";
+        mostrarToast(
+            erroDePermissao(error)
+                ? "Não foi possível enviar a solicitação. Verifique as regras do Firestore e os bloqueios."
+                : "Não foi possível enviar a solicitação. Tente novamente."
+        );
     }
 }
 
