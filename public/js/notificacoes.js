@@ -8,7 +8,6 @@ import {
     onSnapshot,
     doc,
     updateDoc,
-    writeBatch,
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
@@ -17,9 +16,10 @@ export function inicializarNotificacoes({ db, auth }) {
     const notificationCount = document.getElementById("notificationCount");
     const notificationButton = document.getElementById("notificationButton");
 
-    if (!notificationList || !notificationCount || !auth.currentUser) {
-        return;
-    }
+    if (!notificationList || !notificationCount || !auth?.currentUser) {
+    console.warn("Elementos de notificação ou usuário não encontrados.");
+    return;
+}
 
     const uid = auth.currentUser.uid;
 

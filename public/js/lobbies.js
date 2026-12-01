@@ -440,27 +440,31 @@ function abrirSala(lobbyId) {
 }
 
 /* =========================================
-   MODAL DE CRIAÇÃO
+   VERIFICAR SALA ATUAL DO USUÁRIO
 ========================================= */
 
 async function buscarLobbyAtivoDoUsuario() {
     if (!usuarioAtual) return null;
 
-    const consulta = query(
-        collection(db, "lobbies"),
-        where("ownerUid", "==", usuarioAtual.uid)
-    );
+    // Busca em todos os lobbies porque o usuário pode ser participante,
+    // e não necessariamente o dono da sala.
+    const resultado = await getDocs(collection(db, "lobbies"));
 
-    const resultado = await getDocs(consulta);
     const lobbyAtivo = resultado.docs.find(documento => {
         const dados = documento.data();
-        return dados.ownerUid === usuarioAtual.uid;
+        const membros = Array.isArray(dados.members) ? dados.members : [];
+
+        return membros.some(membro => membro.uid === usuarioAtual.uid);
     });
 
     return lobbyAtivo
         ? { id: lobbyAtivo.id, ...lobbyAtivo.data() }
         : null;
 }
+
+/* =========================================
+   MODAL DE CRIAÇÃO
+========================================= */
 
 async function abrirModal() {
     if (!createModal) return;
@@ -653,7 +657,7 @@ async function entrarNoLobby(lobbyId, botao) {
     }
 
     if (usuarioParticipa(lobbyAtual)) {
-        mostrarToast("Você já está nessa sala.");
+        abrirSala(lobbyId);
         return;
     }
 
@@ -663,31 +667,90 @@ async function entrarNoLobby(lobbyId, botao) {
         return;
     }
 
+    // Descobre se o usuário já participa de outra sala.
+    let lobbyAnterior = null;
+
+    try {
+        lobbyAnterior = await buscarLobbyAtivoDoUsuario();
+    } catch (error) {
+        console.error("Erro ao verificar sala atual:", error);
+        mostrarToast("Não foi possível verificar sua sala atual. Tente novamente.");
+        return;
+    }
+
+    if (lobbyAnterior?.id === lobbyId) {
+        abrirSala(lobbyId);
+        return;
+    }
+
+    // Confirma antes de sair da sala atual.
+    if (lobbyAnterior) {
+        const confirmou = window.confirm(
+            "Ao entrar nesta sala, você sairá da sua sala atual. Tem certeza?"
+        );
+
+        if (!confirmou) {
+            return;
+        }
+    }
+
     const textoOriginal = botao.textContent;
 
     botao.disabled = true;
     botao.textContent = "Entrando...";
 
     try {
-        const referencia = doc(db, "lobbies", lobbyId);
+        const referenciaDestino = doc(db, "lobbies", lobbyId);
+        const referenciaAnterior = lobbyAnterior
+            ? doc(db, "lobbies", lobbyAnterior.id)
+            : null;
 
         await runTransaction(db, async transaction => {
-            const snapshot = await transaction.get(referencia);
+            // Todas as leituras acontecem antes das gravações.
+            const destinoSnapshot = await transaction.get(referenciaDestino);
+            const anteriorSnapshot = referenciaAnterior
+                ? await transaction.get(referenciaAnterior)
+                : null;
 
-            if (!snapshot.exists()) {
+            if (!destinoSnapshot.exists()) {
                 throw new Error("LOBBY_NOT_FOUND");
             }
 
-            const dados = snapshot.data();
-            const membros = membrosDoLobby(dados);
-            const limite = Number(dados.maxPlayers) || 4;
+            const destino = destinoSnapshot.data();
+            const membrosDestino = membrosDoLobby(destino);
+            const limite = Number(destino.maxPlayers) || 4;
 
-            if (membros.some(membro => membro.uid === usuarioAtual.uid)) {
+            if (membrosDestino.some(membro => membro.uid === usuarioAtual.uid)) {
                 throw new Error("ALREADY_MEMBER");
             }
 
-            if (membros.length >= limite) {
+            if (membrosDestino.length >= limite) {
                 throw new Error("LOBBY_FULL");
+            }
+
+            // Se o usuário estava em outra sala, primeiro o remove dela.
+            if (anteriorSnapshot?.exists()) {
+                const dadosAnteriores = anteriorSnapshot.data();
+                const membrosAnteriores = membrosDoLobby(dadosAnteriores);
+                const participaDaAnterior = membrosAnteriores.some(
+                    membro => membro.uid === usuarioAtual.uid
+                );
+
+                if (participaDaAnterior) {
+                    // Pela regra atual, o dono encerra a própria sala ao sair.
+                    if (dadosAnteriores.ownerUid === usuarioAtual.uid) {
+                        transaction.delete(referenciaAnterior);
+                    } else {
+                        const novosMembrosAnteriores = membrosAnteriores.filter(
+                            membro => membro.uid !== usuarioAtual.uid
+                        );
+
+                        transaction.update(referenciaAnterior, {
+                            members: novosMembrosAnteriores,
+                            status: "open"
+                        });
+                    }
+                }
             }
 
             const novoMembro = {
@@ -696,11 +759,11 @@ async function entrarNoLobby(lobbyId, botao) {
                 photoURL: fotoUsuario()
             };
 
-            const novosMembros = [...membros, novoMembro];
+            const novosMembrosDestino = [...membrosDestino, novoMembro];
 
-            transaction.update(referencia, {
-                members: novosMembros,
-                status: novosMembros.length >= limite
+            transaction.update(referenciaDestino, {
+                members: novosMembrosDestino,
+                status: novosMembrosDestino.length >= limite
                     ? "full"
                     : "open"
             });
@@ -713,17 +776,18 @@ async function entrarNoLobby(lobbyId, botao) {
         console.error("Erro ao entrar no lobby:", error);
 
         if (error.message === "LOBBY_FULL") {
-            mostrarToast("Essa sala acabou de ficar lotada.");
+            mostrarToast("Essa sala acabou de ficar lotada. Você continua na sua sala atual.");
         } else if (error.message === "ALREADY_MEMBER") {
             mostrarToast("Você já participa dessa sala.");
+            abrirSala(lobbyId);
         } else if (error.message === "LOBBY_NOT_FOUND") {
-            mostrarToast("Esse lobby não existe mais.");
+            mostrarToast("Esse lobby não existe mais. Você continua na sua sala atual.");
         } else if (error.code === "permission-denied") {
             mostrarToast(
-                "O Firebase ainda bloqueia a entrada em salas. As regras serão atualizadas depois."
+                "O Firebase bloqueou a alteração. Você continua na sua sala atual; confira as regras do Firestore."
             );
         } else {
-            mostrarToast("Não foi possível entrar. Tente novamente.");
+            mostrarToast("Não foi possível entrar. Você continua na sua sala atual. Tente novamente.");
         }
 
         await carregarLobbies();

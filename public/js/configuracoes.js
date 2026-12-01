@@ -354,9 +354,21 @@ document.addEventListener("keydown", event => {
 
 // Aplica o tema escolhido.
 function aplicarTema(tema) {
+    const temaClaro = tema === "light";
+
+    document.body.classList.toggle(
+        "light-mode",
+        temaClaro
+    );
+
     document.body.classList.toggle(
         "light-theme",
-        tema === "light"
+        temaClaro
+    );
+
+    localStorage.setItem(
+        "tema",
+        temaClaro ? "claro" : "escuro"
     );
 
     themeSelect.value = tema;

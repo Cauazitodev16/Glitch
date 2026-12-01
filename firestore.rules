@@ -4,6 +4,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ==========================================
+    // FUNÇÕES GERAIS
+    // ==========================================
+
     function signedIn() {
       return request.auth != null;
     }
@@ -48,7 +52,10 @@ service cloud.firestore {
       );
     }
 
+    // ==========================================
     // PERFIS PRIVADOS
+    // ==========================================
+
     match /users/{userId} {
 
       allow read: if isOwner(userId);
@@ -78,6 +85,7 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      // BLOQUEIOS
       match /blocked/{blockedUid} {
 
         allow read: if isOwner(userId);
@@ -95,7 +103,10 @@ service cloud.firestore {
       }
     }
 
+    // ==========================================
     // PERFIS PÚBLICOS
+    // ==========================================
+
     match /publicUsers/{userId} {
 
       allow read: if signedIn();
@@ -124,7 +135,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ==========================================
     // CONVERSAS
+    // ==========================================
+
     match /conversations/{conversationId} {
 
       allow get: if signedIn()
@@ -213,7 +227,10 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // MENSAGENS
+      // ========================================
+      // MENSAGENS PRIVADAS
+      // ========================================
+
       match /messages/{messageId} {
 
         allow read: if isConversationMember(conversationId)
@@ -233,7 +250,7 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 2000
           && request.resource.data.createdAt == request.time;
 
-        // EDIÇÃO E EXCLUSÃO DE MENSAGENS
+        // EDIÇÃO E EXCLUSÃO LÓGICA
         allow update: if isConversationMember(conversationId)
           && !conversationHasBlock(conversationId)
           && resource.data.senderId == request.auth.uid
@@ -241,8 +258,9 @@ service cloud.firestore {
           && request.resource.data.senderId == resource.data.senderId
           && request.resource.data.createdAt == resource.data.createdAt
           && (
+            // EDITAR
             (
-              resource.data.deleted != true
+              resource.data.get('deleted', false) != true
               && request.time <= resource.data.createdAt + duration.value(15, 'm')
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['text', 'edited', 'editedAt'])
@@ -254,9 +272,12 @@ service cloud.firestore {
               && request.resource.data.edited == true
               && request.resource.data.editedAt == request.time
             )
+
             ||
+
+            // EXCLUIR
             (
-              resource.data.deleted != true
+              resource.data.get('deleted', false) != true
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['deleted', 'deletedAt'])
               && request.resource.data.diff(resource.data).affectedKeys()
@@ -270,7 +291,50 @@ service cloud.firestore {
       }
     }
 
+    // ==========================================
+    // NOTIFICAÇÕES
+    // ==========================================
+
+    match /notifications/{recipientId}/items/{notificationId} {
+
+      // Apenas o destinatário pode ler.
+      allow read: if isOwner(recipientId);
+
+      // Criar notificação para participante da conversa.
+      allow create: if signedIn()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.type == 'message'
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 2000
+        && request.resource.data.conversationId is string
+        && isConversationMember(request.resource.data.conversationId)
+        && recipientId in get(
+          /databases/$(database)/documents/conversations/$(
+            request.resource.data.conversationId
+          )
+        ).data.members
+        && !conversationHasBlock(request.resource.data.conversationId)
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'type', 'title', 'body', 'senderId',
+          'conversationId', 'read', 'createdAt'
+        ]);
+
+      // Destinatário só pode marcar como lida.
+      allow update: if isOwner(recipientId)
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+
+      allow delete: if false;
+    }
+
+    // ==========================================
     // CHAMADAS DE ÁUDIO E VÍDEO
+    // ==========================================
+
     match /calls/{callId} {
 
       function callParticipant() {
@@ -296,13 +360,17 @@ service cloud.firestore {
           ).data.members;
       }
 
+      // Criar chamada: compatível com chamadas.js.
       allow create: if validCallParticipants()
         && request.resource.data.callerId == request.auth.uid
-        && request.resource.data.status == 'calling'
+        && request.resource.data.status == 'ringing'
         && request.resource.data.type in ['audio', 'video']
+        && request.resource.data.offer is map
+        && request.resource.data.answer == null
+        && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly([
           'callerId', 'receiverId', 'conversationId',
-          'type', 'status', 'offer', 'createdAt'
+          'type', 'status', 'offer', 'answer', 'createdAt'
         ]);
 
       allow get: if callParticipant();
@@ -310,6 +378,7 @@ service cloud.firestore {
       allow list: if signedIn()
         && resource.data.receiverId == request.auth.uid;
 
+      // Aceitar, recusar ou encerrar chamada.
       allow update: if callParticipant()
         && request.resource.data.callerId == resource.data.callerId
         && request.resource.data.receiverId == resource.data.receiverId
@@ -331,85 +400,51 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      // CANDIDATOS ICE DE QUEM INICIOU
       match /callerCandidates/{candidateId} {
-        allow read, create: if callParticipant();
+
+        allow read, create: if signedIn()
+          && exists(
+            /databases/$(database)/documents/calls/$(callId)
+          )
+          && (
+            request.auth.uid == get(
+              /databases/$(database)/documents/calls/$(callId)
+            ).data.callerId
+            ||
+            request.auth.uid == get(
+              /databases/$(database)/documents/calls/$(callId)
+            ).data.receiverId
+          );
+
         allow update, delete: if false;
       }
 
+      // CANDIDATOS ICE DE QUEM RECEBEU
       match /receiverCandidates/{candidateId} {
-        allow read, create: if callParticipant();
+
+        allow read, create: if signedIn()
+          && exists(
+            /databases/$(database)/documents/calls/$(callId)
+          )
+          && (
+            request.auth.uid == get(
+              /databases/$(database)/documents/calls/$(callId)
+            ).data.callerId
+            ||
+            request.auth.uid == get(
+              /databases/$(database)/documents/calls/$(callId)
+            ).data.receiverId
+          );
+
         allow update, delete: if false;
       }
     }
 
-    // NOTIFICAÇÕES
-    match /notifications/{userId}/items/{notificationId} {
-
-      // Somente o destinatário pode consultar.
-      allow get, list: if signedIn()
-        && request.auth.uid == userId;
-
-      // Notificação de mensagem enviada por um participante
-      // para o outro participante da mesma conversa.
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly([
-          'type',
-          'title',
-          'body',
-          'senderId',
-          'conversationId',
-          'read',
-          'createdAt'
-        ])
-        && request.resource.data.keys().hasAll([
-          'type',
-          'title',
-          'body',
-          'senderId',
-          'conversationId',
-          'read',
-          'createdAt'
-        ])
-        && request.resource.data.type == 'message'
-        && request.resource.data.title is string
-        && request.resource.data.title.size() <= 100
-        && request.resource.data.body is string
-        && request.resource.data.body.size() <= 300
-        && request.resource.data.senderId == request.auth.uid
-        && request.resource.data.senderId != userId
-        && request.resource.data.conversationId is string
-        && request.resource.data.read == false
-        && request.resource.data.createdAt == request.time
-        && isConversationMember(
-          request.resource.data.conversationId
-        )
-        && exists(
-          /databases/$(database)/documents/conversations/$(
-            request.resource.data.conversationId
-          )
-        )
-        && userId in get(
-          /databases/$(database)/documents/conversations/$(
-            request.resource.data.conversationId
-          )
-        ).data.members
-        && !conversationHasBlock(
-          request.resource.data.conversationId
-        );
-
-      // O destinatário pode marcar como lida.
-      allow update: if signedIn()
-        && request.auth.uid == userId
-        && request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly(['read'])
-        && request.resource.data.read == true;
-
-      // O destinatário pode excluir.
-      allow delete: if signedIn()
-        && request.auth.uid == userId;
-    }
-
+    // ==========================================
     // DENÚNCIAS
+    // ==========================================
+
     match /reports/{reportId} {
 
       allow create: if signedIn()
@@ -437,13 +472,20 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // ==========================================
     // EVENTOS
+    // ==========================================
+
     match /events/{eventId} {
+
       allow read: if signedIn();
       allow write: if false;
     }
 
+    // ==========================================
     // SALAS E PARTICIPANTES
+    // ==========================================
+
     function lobbyHasMember(members, uid) {
       return (members.size() > 0 && members[0].uid == uid)
         || (members.size() > 1 && members[1].uid == uid)
@@ -459,19 +501,28 @@ service cloud.firestore {
 
     function isLobbyMember(lobbyId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/lobbies/$(lobbyId))
-        && get(/databases/$(database)/documents/lobbies/$(lobbyId)).data.members is list
+        && exists(
+          /databases/$(database)/documents/lobbies/$(lobbyId)
+        )
+        && get(
+          /databases/$(database)/documents/lobbies/$(lobbyId)
+        ).data.members is list
         && lobbyHasMember(
-          get(/databases/$(database)/documents/lobbies/$(lobbyId)).data.members,
+          get(
+            /databases/$(database)/documents/lobbies/$(lobbyId)
+          ).data.members,
           request.auth.uid
         )
         && !isBlocked(
           request.auth.uid,
-          get(/databases/$(database)/documents/lobbies/$(lobbyId)).data.ownerUid
+          get(
+            /databases/$(database)/documents/lobbies/$(lobbyId)
+          ).data.ownerUid
         );
     }
 
     match /lobbies/{lobbyId} {
+
       allow read: if signedIn();
 
       allow create: if signedIn()
@@ -514,6 +565,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['members', 'status'])
         && (
+          // ENTRAR NA SALA
           (
             request.resource.data.members.size() == resource.data.members.size() + 1
             && request.resource.data.members.size() <= resource.data.maxPlayers
@@ -532,7 +584,10 @@ service cloud.firestore {
                 : 'open'
             )
           )
+
           ||
+
+          // SAIR DA SALA
           (
             resource.data.ownerUid != request.auth.uid
             && lobbyHasMember(resource.data.members, request.auth.uid)
@@ -546,7 +601,7 @@ service cloud.firestore {
       allow delete: if signedIn()
         && resource.data.ownerUid == request.auth.uid;
 
-      // CHAT DE CADA SALA
+      // CHAT DA SALA
       match /messages/{messageId} {
 
         allow read: if isLobbyMember(lobbyId);

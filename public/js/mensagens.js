@@ -1253,6 +1253,7 @@ backToConversations.addEventListener("click", () => {
 
 // AUTENTICAÇÃO E INICIALIZAÇÃO
 // AUTENTICAÇÃO E INICIALIZAÇÃO
+// AUTENTICAÇÃO E INICIALIZAÇÃO
 onAuthStateChanged(auth, async user => {
     if (!user) {
         window.location.replace("index.html");
@@ -1270,6 +1271,43 @@ onAuthStateChanged(auth, async user => {
 
         console.log("3 - Carregando conversas");
         await carregarConversas();
+
+        console.log("4 - Inicializando chamadas");
+
+        inicializarChamadas({
+            auth,
+            db,
+
+            getConversaAtiva: () => {
+                if (!activeConversationId || !activePlayer) {
+                    return null;
+                }
+
+                return {
+                    id: activeConversationId,
+                    participantId: activePlayer.uid,
+                    participantName: activePlayer.name
+                };
+            }
+        });
+
+        console.log("5 - Inicializando notificações");
+
+        inicializarChamadas({
+    auth,
+    db,
+    getConversaAtiva: () => {
+        if (!activeConversationId || !activePlayer) {
+            return null;
+        }
+
+        return {
+            id: activeConversationId,
+            participantId: activePlayer.uid,
+            participantName: activePlayer.name
+        };
+    }
+});
 
         console.log("Inicialização concluída.");
 
