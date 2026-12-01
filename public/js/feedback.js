@@ -7,9 +7,7 @@ import {
 
 import {
     getAuth,
-    onAuthStateChanged,
-    setPersistence,
-    browserLocalPersistence
+    onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 
 import {
@@ -19,13 +17,10 @@ import {
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
-
-// =====================================================
 // CONFIGURAÇÃO DO FIREBASE
-// =====================================================
 
 const firebaseConfig = {
-    apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjtg",
+    apiKey: "AIzaSyDdGZsfDOqY7xqI_Nd4pUc52PkXH0Hjt0g",
     authDomain: "meetq-9b370.firebaseapp.com",
     projectId: "meetq-9b370",
     storageBucket: "meetq-9b370.firebasestorage.app",
@@ -40,17 +35,7 @@ const app = getApps().length
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-
-// Utiliza a mesma persistência configurada no login.
-const authReady = setPersistence(
-    auth,
-    browserLocalPersistence
-);
-
-
-// =====================================================
 // ELEMENTOS DA PÁGINA
-// =====================================================
 
 const feedbackForm = document.getElementById("feedbackForm");
 const feedbackType = document.getElementById("feedbackType");
@@ -63,14 +48,10 @@ const sendFeedbackButton = document.getElementById("sendFeedback");
 
 let currentUser = null;
 
-
-// =====================================================
 // TEMA
-// =====================================================
 
 function aplicarTema() {
     const tema = localStorage.getItem("tema") || "escuro";
-
     const temaClaro = tema === "claro" || tema === "light";
 
     document.body.classList.toggle("light-mode", temaClaro);
@@ -79,25 +60,17 @@ function aplicarTema() {
 
 aplicarTema();
 
-
-// =====================================================
 // CONTADOR DE CARACTERES
-// =====================================================
 
 function atualizarContador() {
     const quantidade = feedbackMessage.value.length;
-
-    characterCounter.textContent = `${quantidade}/1500`;
+    characterCounter.textContent = `${quantidade}/1500 caracteres`;
 }
 
 feedbackMessage.addEventListener("input", atualizarContador);
-
 atualizarContador();
 
-
-// =====================================================
 // MENSAGENS NA TELA
-// =====================================================
 
 function mostrarStatus(mensagem, tipo = "normal") {
     feedbackStatus.textContent = mensagem;
@@ -111,49 +84,22 @@ function mostrarStatus(mensagem, tipo = "normal") {
     }
 }
 
-
-// =====================================================
-// VERIFICAÇÃO DE AUTENTICAÇÃO
-// =====================================================
+// AUTENTICAÇÃO
 
 sendFeedbackButton.disabled = true;
 
-async function verificarAutenticacao() {
-    try {
-        // Aguarda a configuração da persistência.
-        await authReady;
-
-        onAuthStateChanged(auth, (user) => {
-            if (!user) {
-                currentUser = null;
-
-                window.location.replace("index.html");
-                return;
-            }
-
-            currentUser = user;
-            sendFeedbackButton.disabled = false;
-        });
-
-    } catch (error) {
-        console.error(
-            "Erro ao verificar autenticação:",
-            error
-        );
-
-        mostrarStatus(
-            "Não foi possível verificar sua sessão. Atualize a página.",
-            "erro"
-        );
+onAuthStateChanged(auth, (user) => {
+    if (!user) {
+        currentUser = null;
+        window.location.replace("index.html");
+        return;
     }
-}
 
-verificarAutenticacao();
+    currentUser = user;
+    sendFeedbackButton.disabled = false;
+});
 
-
-// =====================================================
 // ENVIO DO FEEDBACK
-// =====================================================
 
 feedbackForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -163,7 +109,6 @@ feedbackForm.addEventListener("submit", async (event) => {
             "Aguarde a verificação da sua sessão.",
             "erro"
         );
-
         return;
     }
 
@@ -178,42 +123,25 @@ feedbackForm.addEventListener("submit", async (event) => {
         "other"
     ];
 
-    // Validação do tipo.
-
     if (!tiposPermitidos.includes(tipo)) {
-        mostrarStatus(
-            "Selecione um tipo de feedback válido.",
-            "erro"
-        );
-
+        mostrarStatus("Selecione um tipo de feedback válido.", "erro");
         return;
     }
 
-    // Validação do título.
-
     if (!titulo || titulo.length > 80) {
-        mostrarStatus(
-            "O título deve ter entre 1 e 80 caracteres.",
-            "erro"
-        );
-
+        mostrarStatus("O título deve ter entre 1 e 80 caracteres.", "erro");
         feedbackTitle.focus();
         return;
     }
-
-    // Validação da mensagem.
 
     if (!mensagem || mensagem.length > 1500) {
         mostrarStatus(
             "A mensagem deve ter entre 1 e 1500 caracteres.",
             "erro"
         );
-
         feedbackMessage.focus();
         return;
     }
-
-    // Bloqueia o botão durante o envio.
 
     sendFeedbackButton.disabled = true;
     mostrarStatus("Enviando seu feedback...");
@@ -229,7 +157,6 @@ feedbackForm.addEventListener("submit", async (event) => {
         });
 
         feedbackForm.reset();
-
         atualizarContador();
 
         mostrarStatus(

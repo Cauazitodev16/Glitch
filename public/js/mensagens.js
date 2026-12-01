@@ -1268,6 +1268,309 @@ async function renderizarConversas() {
     });
 }
 
+
+function inicializarSolicitacoes() {
+    if (unsubscribeRequests) {
+        unsubscribeRequests();
+    }
+
+    const requestsQuery = query(
+        collection(db, "messageRequests"),
+        where("receiverId", "==", currentUser.uid)
+    );
+
+    unsubscribeRequests = onSnapshot(
+        requestsQuery,
+        snapshot => {
+            const pendentes = snapshot.docs.filter(
+                item => item.data().status === "pending"
+            );
+
+            renderizarSolicitacoes(pendentes);
+        },
+        error => {
+            console.error("Erro ao carregar solicitações:", error);
+
+            requestList.textContent =
+                "Não foi possível carregar as solicitações.";
+        }
+    );
+}
+
+function renderizarSolicitacoes(requests) {
+    requestList.replaceChildren();
+
+    requestCount.textContent = String(requests.length);
+    requestSection.hidden = requests.length === 0;
+
+    requests.forEach(requestDoc => {
+        const request = requestDoc.data();
+
+        const item = document.createElement("article");
+        item.className = "request-item";
+
+        const user = document.createElement("div");
+        user.className = "request-user";
+
+        user.appendChild(
+            criarAvatar(
+                request.senderPhoto,
+                request.senderName
+            )
+        );
+
+        const info = document.createElement("div");
+        info.className = "request-user-info";
+
+        const name = document.createElement("strong");
+        name.textContent = request.senderName || "Jogador";
+
+        const description = document.createElement("small");
+        description.textContent = "Deseja conversar com você";
+
+        info.append(name, description);
+        user.appendChild(info);
+
+        const actions = document.createElement("div");
+        actions.className = "request-actions";
+
+        const acceptButton = criarBotaoAcao(
+            "Aceitar",
+            "request-accept",
+            () => aceitarSolicitacao(requestDoc)
+        );
+
+        const rejectButton = criarBotaoAcao(
+            "Recusar",
+            "request-reject",
+            () => recusarSolicitacao(requestDoc)
+        );
+
+        const blockButton = criarBotaoAcao(
+            "Bloquear jogador",
+            "request-block",
+            () => bloquearSolicitante(requestDoc)
+        );
+
+        actions.append(
+            acceptButton,
+            rejectButton,
+            blockButton
+        );
+
+        item.append(user, actions);
+        requestList.appendChild(item);
+    });
+}
+
+async function aceitarSolicitacao(requestDoc) {
+    if (!currentUser) return;
+
+    const requestRef = requestDoc.ref;
+    const request = requestDoc.data();
+
+    if (
+        request.receiverId !== currentUser.uid ||
+        request.status !== "pending"
+    ) {
+        return;
+    }
+
+    const conversationId = request.conversationId;
+
+    const conversationRef = doc(
+        db,
+        "conversations",
+        conversationId
+    );
+
+    try {
+        await runTransaction(db, async transaction => {
+            const requestSnap = await transaction.get(requestRef);
+            const conversationSnap = await transaction.get(conversationRef);
+
+            if (
+                !requestSnap.exists() ||
+                requestSnap.data().status !== "pending" ||
+                requestSnap.data().receiverId !== currentUser.uid
+            ) {
+                throw new Error("Esta solicitação não está mais pendente.");
+            }
+
+            const data = requestSnap.data();
+
+            const members = [
+                data.senderId,
+                data.receiverId
+            ];
+
+            const memberNames = {
+                [data.senderId]: data.senderName,
+                [data.receiverId]: data.receiverName
+            };
+
+            const memberPhotos = {
+                [data.senderId]: data.senderPhoto,
+                [data.receiverId]: data.receiverPhoto
+            };
+
+            if (!conversationSnap.exists()) {
+                transaction.set(conversationRef, {
+                    members,
+                    memberNames,
+                    memberPhotos,
+                    lastMessage: "",
+                    lastSenderId: "",
+                    lastMessageId: "",
+                    lastMessageAt: serverTimestamp(),
+                    createdAt: serverTimestamp()
+                });
+            }
+
+            transaction.update(requestRef, {
+                status: "accepted",
+                updatedAt: serverTimestamp()
+            });
+        });
+
+        const conversationSnap = await getDoc(conversationRef);
+
+        if (!conversationSnap.exists()) {
+            throw new Error("A conversa não foi encontrada.");
+        }
+
+        const conversation = {
+            id: conversationId,
+            ...conversationSnap.data()
+        };
+
+        const player = {
+            uid: request.senderId,
+            name: request.senderName,
+            displayName: request.senderName,
+            photoURL: request.senderPhoto
+        };
+
+        const indice = conversations.findIndex(
+            item => item.id === conversationId
+        );
+
+        if (indice >= 0) {
+            conversations[indice] = conversation;
+        } else {
+            conversations.push(conversation);
+        }
+
+        await renderizarConversas();
+        abrirConversa(conversation, player);
+
+        messageStatus.textContent =
+            "Solicitação aceita! Agora vocês podem conversar.";
+
+    } catch (error) {
+        console.error("Erro ao aceitar solicitação:", error);
+
+        messageStatus.textContent = erroDePermissao(error)
+            ? "Não foi possível aceitar. Verifique as regras do Firestore."
+            : error.message || "Não foi possível aceitar a solicitação.";
+    }
+}
+
+async function recusarSolicitacao(requestDoc) {
+    const request = requestDoc.data();
+
+    if (
+        request.receiverId !== currentUser.uid ||
+        request.status !== "pending"
+    ) {
+        return;
+    }
+
+    const confirmado = await abrirModalGlitch({
+        titulo: "Recusar solicitação",
+        descricao: `Deseja recusar a solicitação de ${request.senderName || "este jogador"}?`,
+        textoConfirmar: "Recusar",
+        perigo: true
+    });
+
+    if (!confirmado) return;
+
+    try {
+        await updateDoc(requestDoc.ref, {
+            status: "rejected",
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        console.error("Erro ao recusar solicitação:", error);
+
+        messageStatus.textContent =
+            "Não foi possível recusar a solicitação.";
+    }
+}
+
+async function bloquearSolicitante(requestDoc) {
+    const request = requestDoc.data();
+
+    if (
+        request.receiverId !== currentUser.uid ||
+        request.status !== "pending"
+    ) {
+        return;
+    }
+
+    const confirmado = await abrirModalGlitch({
+        titulo: "Bloquear jogador",
+        descricao: `Deseja bloquear ${request.senderName || "este jogador"}? Ele não poderá iniciar novas conversas com você.`,
+        textoConfirmar: "Bloquear",
+        perigo: true
+    });
+
+    if (!confirmado) return;
+
+    try {
+        const blockedRef = doc(
+            db,
+            "users",
+            currentUser.uid,
+            "blocked",
+            request.senderId
+        );
+
+        const jaBloqueado = await getDoc(blockedRef);
+
+        const batch = writeBatch(db);
+
+        if (!jaBloqueado.exists()) {
+            batch.set(blockedRef, {
+                uid: request.senderId,
+                createdAt: serverTimestamp()
+            });
+        }
+
+        batch.update(requestDoc.ref, {
+            status: "rejected",
+            updatedAt: serverTimestamp()
+        });
+
+        await batch.commit();
+
+        bloqueioCache.set(request.senderId, true);
+
+        messageStatus.textContent =
+            "Jogador bloqueado com sucesso.";
+
+        await renderizarConversas();
+
+    } catch (error) {
+        console.error("Erro ao bloquear jogador:", error);
+
+        messageStatus.textContent = erroDePermissao(error)
+            ? "Não foi possível bloquear. Verifique as regras do Firestore."
+            : "Não foi possível bloquear este jogador.";
+    }
+}
+
+
 // PESQUISA
 userSearch.addEventListener("input", pesquisarJogadores);
 
@@ -1304,6 +1607,9 @@ onAuthStateChanged(auth, async user => {
         await carregarConversas();
 
         console.log("4 - Inicializando chamadas");
+
+        console.log("4 - Carregando solicitações");
+        inicializarSolicitacoes();
 
         inicializarChamadas({
             auth,
