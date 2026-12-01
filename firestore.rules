@@ -440,6 +440,38 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    
+    // ==========================================
+    // FEEDBACK DOS USUÁRIOS
+    // ==========================================
+
+    match /feedback/{feedbackId} {
+
+      allow create: if signedIn()
+        && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.type in [
+          'suggestion', 'problem', 'experience', 'other'
+        ]
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 1500
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasAll([
+          'userUid', 'type', 'title',
+          'message', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'userUid', 'type', 'title',
+          'message', 'status', 'createdAt'
+        ]);
+
+      allow read, update, delete: if false;
+    }
+
 
     // ==========================================
     // DENÚNCIAS

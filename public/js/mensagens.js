@@ -63,6 +63,9 @@ const sendMessageBtn = document.getElementById("sendMessageBtn");
 const messageStatus = document.getElementById("messageStatus");
 const blockedNotice = document.getElementById("blockedNotice");
 const backToConversations = document.getElementById("backToConversations");
+const requestSection = document.getElementById("requestSection");
+const requestList = document.getElementById("requestList");
+const requestCount = document.getElementById("requestCount");
 
 let currentUser = null;
 let currentUserName = "Jogador";
@@ -77,6 +80,7 @@ let conversaIndisponivel = false;
 let bloqueioCache = new Map();
 let numeroRenderConversas = 0;
 let numeroPesquisa = 0;
+let unsubscribeRequests = null;
 
 function imagemSegura(url) {
     if (typeof url !== "string" || !url.trim()) return "";
@@ -333,6 +337,7 @@ function criarIdConversa(uid1, uid2) {
     return [uid1, uid2].sort().join("__");
 }
 
+
 async function iniciarConversa(player) {
     if (!currentUser || !player?.uid || player.uid === currentUser.uid) {
         return;
@@ -341,7 +346,6 @@ async function iniciarConversa(player) {
     if (await usuarioBloqueado(player.uid, true)) {
         messageStatus.textContent =
             "Você bloqueou este jogador. Desbloqueie-o para iniciar uma conversa.";
-
         return;
     }
 
@@ -350,81 +354,108 @@ async function iniciarConversa(player) {
         player.uid
     );
 
-    const conversationRef = doc(
-        db,
-        "conversations",
-        conversationId
-    );
-
-    const members = [
-        currentUser.uid,
-        player.uid
-    ];
-
-    const memberNames = {
-        [currentUser.uid]: currentUserName,
-        [player.uid]: nomeDoJogador(player)
-    };
-
-    const memberPhotos = {
-        [currentUser.uid]: currentUserPhoto,
-        [player.uid]: fotoDoJogador(player)
-    };
+    const conversationRef = doc(db, "conversations", conversationId);
+    const requestRef = doc(db, "messageRequests", conversationId);
 
     try {
-        await runTransaction(db, async transaction => {
-            const conversationSnap = await transaction.get(conversationRef);
+        // Se já existe uma conversa, ela continua funcionando normalmente.
+        const conversationSnap = await getDoc(conversationRef);
 
-            if (!conversationSnap.exists()) {
-                transaction.set(conversationRef, {
-                    members,
-                    memberNames,
-                    memberPhotos,
-                    lastMessage: "",
-                    lastSenderId: "",
-                    lastMessageId: "",
-                    lastMessageAt: serverTimestamp(),
+        if (conversationSnap.exists()) {
+            const conversation = {
+                id: conversationId,
+                ...conversationSnap.data()
+            };
+
+            userSearch.value = "";
+            searchResults.classList.remove("visible");
+
+            abrirConversa(conversation, player);
+            return;
+        }
+
+        const resultado = await runTransaction(db, async transaction => {
+            const requestSnap = await transaction.get(requestRef);
+
+            if (!requestSnap.exists()) {
+                transaction.set(requestRef, {
+                    conversationId,
+                    senderId: currentUser.uid,
+                    receiverId: player.uid,
+                    senderName: currentUserName,
+                    senderPhoto: currentUserPhoto,
+                    receiverName: nomeDoJogador(player),
+                    receiverPhoto: fotoDoJogador(player),
+                    status: "pending",
                     createdAt: serverTimestamp()
                 });
+
+                return "sent";
             }
+
+            const request = requestSnap.data();
+
+            if (request.status === "pending") {
+                return request.senderId === currentUser.uid
+                    ? "already-sent"
+                    : "incoming";
+            }
+
+            if (request.status === "accepted") {
+                return "accepted";
+            }
+
+            // Se a solicitação foi recusada, permite uma nova tentativa.
+            // Se o destinatário anterior iniciar agora, os papéis são invertidos.
+            transaction.update(requestRef, {
+                senderId: currentUser.uid,
+                receiverId: player.uid,
+                senderName: currentUserName,
+                senderPhoto: currentUserPhoto,
+                receiverName: nomeDoJogador(player),
+                receiverPhoto: fotoDoJogador(player),
+                status: "pending",
+                createdAt: serverTimestamp()
+            });
+
+            return "resent";
         });
 
         userSearch.value = "";
         searchResults.classList.remove("visible");
 
-        const conversationSnap = await getDoc(conversationRef);
+        if (resultado === "sent" || resultado === "resent") {
+            messageStatus.textContent =
+                "Solicitação enviada! Aguarde a aceitação para conversar.";
+        } else if (resultado === "already-sent") {
+            messageStatus.textContent =
+                "Sua solicitação já está aguardando aceitação.";
+        } else if (resultado === "incoming") {
+            messageStatus.textContent =
+                "Este jogador já enviou uma solicitação para você. Confira as solicitações recebidas.";
+        } else if (resultado === "accepted") {
+            const snap = await getDoc(conversationRef);
 
-        if (!conversationSnap.exists()) {
-            throw new Error("A conversa não foi criada.");
+            if (snap.exists()) {
+                abrirConversa({
+                    id: conversationId,
+                    ...snap.data()
+                }, player);
+            } else {
+                messageStatus.textContent =
+                    "A solicitação foi aceita, mas a conversa ainda não está disponível.";
+            }
         }
-
-        const novaConversa = {
-            id: conversationId,
-            ...conversationSnap.data()
-        };
-
-        const indice = conversations.findIndex(
-            item => item.id === conversationId
-        );
-
-        if (indice >= 0) {
-            conversations[indice] = novaConversa;
-        } else {
-            conversations.push(novaConversa);
-        }
-
-        await renderizarConversas();
-
-        abrirConversa(novaConversa, player);
 
     } catch (error) {
-        console.error("Erro ao iniciar conversa:", error);
+        console.error("Erro ao iniciar solicitação:", error);
 
         messageStatus.textContent = erroDePermissao(error)
-            ? "Esta conversa não está disponível. Verifique se algum dos jogadores bloqueou o outro."
-            : "Não foi possível iniciar a conversa. Tente novamente.";
+            ? "Não foi possível enviar a solicitação. Verifique as regras do Firestore e os bloqueios."
+            : "Não foi possível enviar a solicitação. Tente novamente.";
     }
 }
+
 
 async function abrirConversa(conversation, player = null) {
     if (unsubscribeMessages) {
