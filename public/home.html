@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -8,10 +7,6 @@
     <link rel="stylesheet" href="css/home.css">
 
     <style>
-        /* =====================================
-           NAVEGAÇÃO E BUSCA
-        ===================================== */
-
         .sidebar .nav-icon {
             width: 44px;
             height: 44px;
@@ -152,9 +147,7 @@
             stroke-linejoin: round;
         }
 
-        /* =====================================
-           NOTIFICAÇÕES
-        ===================================== */
+        /* NOTIFICAÇÕES */
 
         .notification-trigger {
             cursor: pointer;
@@ -344,9 +337,7 @@
             margin-bottom: 10px;
         }
 
-        /* =====================================
-           NOVA APRESENTAÇÃO DA HOME
-        ===================================== */
+        /* APRESENTAÇÃO DA HOME */
 
         .home-hero {
             position: relative;
@@ -511,9 +502,7 @@
             border-radius: 29px;
         }
 
-        /* =====================================
-           EVENTOS - IDENTIDADE ROXA
-        ===================================== */
+        /* EVENTOS - IDENTIDADE ROXA */
 
         .events {
             margin-top: 35px;
@@ -651,9 +640,7 @@
             text-decoration: none;
         }
 
-        /* =====================================
-           MODO CLARO
-        ===================================== */
+        /* MODO CLARO */
 
         body.light-mode .search-results {
             background: #fff;
@@ -753,9 +740,7 @@
             color: #666;
         }
 
-        /* =====================================
-           RESPONSIVIDADE
-        ===================================== */
+        /* RESPONSIVIDADE */
 
         @media (max-width: 850px) {
             .home-hero {
@@ -854,6 +839,14 @@
             </svg>
         </a>
 
+        <a class="nav-icon" href="eventos.html"
+           aria-label="Eventos" title="Eventos">
+            <svg viewBox="0 0 24 24">
+                <rect x="3" y="5" width="18" height="16" rx="2"/>
+                <path d="M16 3v4M8 3v4M3 10h18M8 14h3M8 17h6"/>
+            </svg>
+        </a>
+
         <a class="nav-icon" href="mensagens.html"
            aria-label="Mensagens" title="Mensagens">
             <svg viewBox="0 0 24 24">
@@ -862,8 +855,7 @@
             </svg>
         </a>
 
-        <a class="nav-icon"
-           href="notificacoes.html"
+        <a class="nav-icon" href="notificacoes.html"
            aria-label="Central de notificações"
            title="Central de notificações">
             <svg viewBox="0 0 24 24">
@@ -918,6 +910,7 @@
             <div class="top-icons">
 
                 <button class="notification-trigger"
+                        id="homeNotificationTrigger"
                         type="button"
                         aria-label="Notificações"
                         aria-expanded="false"
@@ -970,8 +963,6 @@
 
         </header>
 
-        <!-- BOAS-VINDAS E ESTATÍSTICAS -->
-
         <section class="welcome-section">
 
             <div class="stats-area">
@@ -1002,8 +993,6 @@
             </div>
 
         </section>
-
-        <!-- APRESENTAÇÃO DO GLITCH -->
 
         <section class="home-hero">
 
@@ -1048,8 +1037,6 @@
 
         </section>
 
-        <!-- EVENTOS EM DESTAQUE -->
-
         <section class="events" id="homeEvents">
 
             <div class="events-heading">
@@ -1064,32 +1051,6 @@
                 <div class="events-home-message">
                     Carregando eventos...
                 </div>
-            </div>
-
-        </section>
-
-        <!-- FEED -->
-
-        <section class="feed">
-
-            <div class="post">
-                <h3>PlayerX</h3>
-                <p>Procuro equipe para Valorant.</p>
-            </div>
-
-            <div class="post">
-                <h3>Ghost</h3>
-                <p>Lobby de Minecraft aberto.</p>
-            </div>
-
-            <div class="post">
-                <h3>Cyber</h3>
-                <p>Evento começando em 30 minutos.</p>
-            </div>
-
-            <div class="post">
-                <h3>Pixel</h3>
-                <p>Alguém para jogar CS2?</p>
             </div>
 
         </section>

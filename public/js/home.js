@@ -1,4 +1,3 @@
-
 import {
     initializeApp,
     getApps,
@@ -504,6 +503,13 @@ async function abrirNotificacao(notificacao) {
                 `mensagens.html?conversation=${encodeURIComponent(
                     notificacao.conversationId
                 )}`;
+            return;
+        }
+
+        if (notificacao.eventId) {
+            window.location.href =
+                `eventos.html?event=${encodeURIComponent(notificacao.eventId)}`;
+            return;
         }
 
     } catch (error) {
@@ -608,6 +614,11 @@ document.addEventListener("keydown", event => {
         fecharPainelNotificacoes();
     }
 });
+
+// Permite que outras páginas abram diretamente o painel de notificações.
+if (window.location.hash === "#abrir-notificacoes") {
+    alternarPainelNotificacoes();
+}
 
 /* =========================================
    MARCAR TODAS COMO LIDAS
@@ -961,7 +972,7 @@ function criarCardEventoHome(evento) {
     const card = document.createElement("a");
 
     card.className = "home-event-card";
-    card.href = "eventos.html";
+    card.href = `eventos.html?event=${encodeURIComponent(evento.id)}`;
 
     card.setAttribute(
         "aria-label",
